@@ -1,0 +1,68 @@
+name: Build IPA (unsigned) + APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: Prebuild iOS project
+        run: npx expo prebuild -p ios --clean --no-install
+      - name: Pods
+        working-directory: ios
+        run: pod install
+      - name: Build unsigned .app (Release, JS bundle embedded)
+        working-directory: ios
+        run: |
+          WS=$(ls -d *.xcworkspace | head -n1)
+          SCHEME="${WS%.xcworkspace}"
+          echo "Workspace: $WS / Scheme: $SCHEME"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package .ipa
+        working-directory: ios
+        run: |
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -n1)
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry ../vera-v-detalyah-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa-unsigned
+          path: vera-v-detalyah-unsigned.ipa
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci
+      - name: Prebuild Android project
+        run: npx expo prebuild -p android --clean --no-install
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Collect APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk vera-v-detalyah.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: vera-v-detalyah.apk
