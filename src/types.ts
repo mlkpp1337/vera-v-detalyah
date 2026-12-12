@@ -1,16 +1,10 @@
+import type { Lang } from './i18n/strings';
+import type { SkyVariant } from './theme/colors';
+
 export type CategoryId = 'god-bible' | 'sin' | 'meaning' | 'prayer';
 
-export const CATEGORIES: { id: CategoryId | 'all'; label: string }[] = [
-  { id: 'all', label: 'Все' },
-  { id: 'god-bible', label: 'О Боге и Библии' },
-  { id: 'sin', label: 'Грех и борьба' },
-  { id: 'meaning', label: 'Смысл и испытания' },
-  { id: 'prayer', label: 'Молитва' },
-];
-
-export function categoryLabel(id: CategoryId): string {
-  return CATEGORIES.find((c) => c.id === id)?.label ?? '';
-}
+export const CATEGORY_IDS: CategoryId[] = ['god-bible', 'sin', 'meaning', 'prayer'];
+export const CATEGORY_FILTERS: (CategoryId | 'all')[] = ['all', ...CATEGORY_IDS];
 
 export type Scripture = {
   text: string;
@@ -25,11 +19,14 @@ export type ArticleSection = {
 
 export type Question = {
   id: string;
+  lang: Lang;
   title: string;
   category: CategoryId;
   readMinutes: number;
   summary: string;
   scripture: Scripture;
   sections: ArticleSection[];
+  /** Фон-сцена экрана разбора, как в видео. */
+  scene: SkyVariant;
   tiktokUrl?: string;
 };

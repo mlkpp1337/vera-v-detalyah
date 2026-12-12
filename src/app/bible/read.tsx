@@ -1,0 +1,162 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, Share, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { NightSky } from '../../components/NightSky';
+import { ScreenHeader } from '../../components/ScreenHeader';
+import { useSettings, useThemedStyles } from '../../context/Settings';
+import { useBible } from '../../bible/useBible';
+import { radius, type Theme } from '../../theme/colors';
+
+export default function ReadScreen() {
+  const params = useLocalSearchParams<{ book: string; chapter: string }>();
+  const insets = useSafeAreaInsets();
+  const { t, theme_, setLastRead, translation } = useSettings();
+  const s = useThemedStyles(makeStyles);
+  const { data } = useBible();
+  const listRef = useRef<FlatList>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+
+  const bookIndex = data ? data.books.findIndex((b) => b.nr === Number(params.book)) : -1;
+  // Если в выбранном переводе нет этой книги (например, неканонической) — открываем первую.
+  const book = data ? data.books[bookIndex >= 0 ? bookIndex : 0] : undefined;
+  const chapterNr = book ? Math.min(Math.max(1, Number(params.chapter) || 1), book.chapters.length) : 1;
+  const verses = useMemo(() => book?.chapters[chapterNr - 1] ?? [], [book, chapterNr]);
+
+  useEffect(() => {
+    setSelected([]);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    if (book) setLastRead({ translation, book: book.nr, chapter: chapterNr });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book?.nr, chapterNr, translation]);
+
+  const go = (delta: number) => {
+    if (!data || !book) return;
+    const bi = data.books.indexOf(book);
+    let nb = bi;
+    let nc = chapterNr + delta;
+    if (nc < 1) {
+      if (bi === 0) return;
+      nb = bi - 1;
+      nc = data.books[nb].chapters.length;
+    } else if (nc > book.chapters.length) {
+      if (bi === data.books.length - 1) return;
+      nb = bi + 1;
+      nc = 1;
+    }
+    router.setParams({ book: String(data.books[nb].nr), chapter: String(nc) });
+  };
+
+  const toggle = (n: number) => setSelected((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n].sort((a, b) => a - b)));
+
+  const shareSelected = () => {
+    if (!book || !data || selected.length === 0) return;
+    const text = verses.filter(([n]) => selected.includes(n)).map(([, v]) => v).join(' ');
+    const first = selected[0];
+    const last = selected[selected.length - 1];
+    const range = first === last ? `${first}` : selected.length === last - first + 1 ? `${first}–${last}` : selected.join(', ');
+    Share.share({ message: `«${text}»\n— ${book.name} ${chapterNr}:${range} (${data.name})\n\n${t('app.name')}` }).catch(() => undefined);
+  };
+
+  return (
+    <View style={s.root}>
+      <NightSky variant="graphite" glowY={0.05} />
+      <ScreenHeader
+        title={book ? `${book.name} ${chapterNr}` : ''}
+        right={
+          <Pressable hitSlop={10} onPress={() => router.push('/bible/translations')}>
+            <Ionicons name="language-outline" size={22} color={theme_.accent} />
+          </Pressable>
+        }
+      />
+      {!book ? (
+        <ActivityIndicator color={theme_.accent} style={{ marginTop: 40 }} />
+      ) : (
+        <FlatList
+          ref={listRef}
+          data={verses}
+          keyExtractor={([n]) => String(n)}
+          contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 120 }}
+          ListHeaderComponent={
+            <View style={s.head}>
+              <Text style={s.chapterLabel}>{t('bible.chapter').toUpperCase()}</Text>
+              <Text style={s.chapterNum}>{chapterNr}</Text>
+            </View>
+          }
+          renderItem={({ item: [n, text] }) => {
+            const on = selected.includes(n);
+            return (
+              <Pressable onPress={() => toggle(n)} style={[s.verse, on && s.verseOn]}>
+                <Text style={s.verseText}>
+                  <Text style={s.verseNum}>{n} </Text>
+                  {text}
+                </Text>
+              </Pressable>
+            );
+          }}
+        />
+      )}
+
+      <View style={[s.bar, { paddingBottom: insets.bottom + 10 }]}>
+        {selected.length > 0 ? (
+          <Pressable style={[s.navBtn, s.shareBtn]} onPress={shareSelected}>
+            <Ionicons name="share-outline" size={18} color={theme_.onAccent} />
+            <Text style={[s.navText, { color: theme_.onAccent }]}>
+              {t('bible.shareVerse')} ({selected.length})
+            </Text>
+          </Pressable>
+        ) : (
+          <>
+            <Pressable style={s.navBtn} onPress={() => go(-1)}>
+              <Ionicons name="chevron-back" size={18} color={theme_.text} />
+              <Text style={s.navText}>{t('bible.prev')}</Text>
+            </Pressable>
+            <Pressable style={s.navBtn} onPress={() => go(1)}>
+              <Text style={s.navText}>{t('bible.next')}</Text>
+              <Ionicons name="chevron-forward" size={18} color={theme_.text} />
+            </Pressable>
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const makeStyles = (t: Theme) => ({
+  root: { flex: 1, backgroundColor: t.background },
+  head: { alignItems: 'center' as const, marginVertical: 14 },
+  chapterLabel: { color: t.accent, fontSize: 12, fontWeight: '800' as const, letterSpacing: 2 },
+  chapterNum: { color: t.text, fontSize: 40, fontWeight: '900' as const },
+  verse: { paddingVertical: 4, paddingHorizontal: 6, borderRadius: 8, marginHorizontal: -6 },
+  verseOn: { backgroundColor: t.accentSoft, borderWidth: 1, borderColor: t.accentBorder },
+  verseText: { color: t.text, fontSize: 18, lineHeight: 29 },
+  verseNum: { color: t.accent, fontSize: 12, fontWeight: '800' as const },
+  bar: {
+    position: 'absolute' as const,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row' as const,
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    backgroundColor: t.tabBar,
+    borderTopWidth: 1,
+    borderTopColor: t.tabBorder,
+  },
+  navBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: t.cardBorder,
+    backgroundColor: t.card,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 6,
+  },
+  shareBtn: { backgroundColor: t.accent, borderColor: t.accent },
+  navText: { color: t.text, fontSize: 14, fontWeight: '700' as const },
+});

@@ -2,7 +2,8 @@ import React from 'react';
 import type { ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import { useSettings } from '../../context/Settings';
+import { useAuth } from '../../context/Auth';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -13,24 +14,28 @@ const icon =
   );
 
 export default function TabsLayout() {
+  const { t, theme_ } = useSettings();
+  const { isAdmin } = useAuth();
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: 'rgba(184, 193, 209, 0.6)',
-        tabBarStyle: {
-          backgroundColor: '#0B1019',
-          borderTopColor: 'rgba(255, 255, 255, 0.12)',
-          borderTopWidth: 1,
-        },
+        tabBarActiveTintColor: theme_.accent,
+        tabBarInactiveTintColor: theme_.textMuted,
+        tabBarStyle: { backgroundColor: theme_.tabBar, borderTopColor: theme_.tabBorder, borderTopWidth: 1 },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
-        sceneStyle: { backgroundColor: colors.background },
+        sceneStyle: { backgroundColor: theme_.background },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Вопросы', tabBarIcon: icon('help-circle', 'help-circle-outline') }} />
-      <Tabs.Screen name="saved" options={{ title: 'Сохранённое', tabBarIcon: icon('bookmark', 'bookmark-outline') }} />
-      <Tabs.Screen name="about" options={{ title: 'О проекте', tabBarIcon: icon('sparkles', 'sparkles-outline') }} />
+      <Tabs.Screen name="index" options={{ title: t('tab.questions'), tabBarIcon: icon('help-circle', 'help-circle-outline') }} />
+      <Tabs.Screen name="bible" options={{ title: t('tab.bible'), tabBarIcon: icon('book', 'book-outline') }} />
+      <Tabs.Screen name="saved" options={{ title: t('tab.saved'), tabBarIcon: icon('bookmark', 'bookmark-outline') }} />
+      <Tabs.Screen name="profile" options={{ title: t('tab.profile'), tabBarIcon: icon('person-circle', 'person-circle-outline') }} />
+      <Tabs.Screen
+        name="admin"
+        options={{ title: t('tab.admin'), href: isAdmin ? undefined : null, tabBarIcon: icon('construct', 'construct-outline') }}
+      />
     </Tabs>
   );
 }

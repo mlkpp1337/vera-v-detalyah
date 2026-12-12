@@ -3,22 +3,24 @@
     "name": "Вера в деталях",
     "slug": "vera-v-detalyah",
     "scheme": "veravdetalyah",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#0F141D",
+    "assetBundlePatterns": ["assets/bible/*"],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.veravdetalyah.app"
+      "bundleIdentifier": "com.veravdetalyah.app",
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.com.veravdetalyah.app"]
+      }
     },
     "android": {
       "package": "com.veravdetalyah.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0F141D",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#1B2335",
+        "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -32,10 +34,31 @@
         {
           "backgroundColor": "#0F141D",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 120
+          "imageWidth": 1
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-asset",
+      "expo-web-browser",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "Streak",
+              "label": "Вера в деталях — серия",
+              "description": "Дни подряд со звёздами",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ],
+      "@bacons/apple-targets"
     ]
   }
 }

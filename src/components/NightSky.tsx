@@ -3,11 +3,14 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { skyPalettes, type SkyVariant } from '../theme/colors';
+import { useTheme } from '../context/Settings';
 
 type Props = {
   variant?: SkyVariant;
   /** Доля высоты экрана, где центр тёплого свечения (0 — верх, 1 — низ). */
   glowY?: number;
+  /** Рисовать небо независимо от темы (заставка). */
+  force?: boolean;
 };
 
 type Star = { x: number; y: number; r: number; amber: boolean; opacity: number };
@@ -67,13 +70,18 @@ function DashedCandle({ x, y, h }: { x: number; y: number; h: number }) {
 }
 
 /**
- * Фон «ночное небо» из видео: градиент, мягкое свечение, звёзды
- * и пунктирные символы (крест, звезда, сердце, свеча).
+ * Фон «ночное небо» из видео: градиент, мягкое свечение, звёзды и пунктирные символы.
+ * В однотонных темах — просто фон темы.
  */
-export function NightSky({ variant = 'graphite', glowY = 0.38 }: Props) {
+export function NightSky({ variant = 'graphite', glowY = 0.38, force = false }: Props) {
+  const theme = useTheme();
   const { width, height } = useWindowDimensions();
   const palette = skyPalettes[variant];
   const stars = useMemo(() => makeStars(46, width, height, 7919), [width, height]);
+
+  if (!theme.showSky && !force) {
+    return <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }]} pointerEvents="none" />;
+  }
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -89,14 +97,7 @@ export function NightSky({ variant = 'graphite', glowY = 0.38 }: Props) {
         <Rect x={0} y={0} width={width} height={height} fill="url(#glow)" />
 
         {stars.map((st, i) => (
-          <Circle
-            key={i}
-            cx={st.x}
-            cy={st.y}
-            r={st.r}
-            fill={st.amber ? '#F5A623' : '#C9D3E6'}
-            opacity={st.opacity}
-          />
+          <Circle key={i} cx={st.x} cy={st.y} r={st.r} fill={st.amber ? '#F5A623' : '#C9D3E6'} opacity={st.opacity} />
         ))}
 
         <DashedCross x={width * 0.12} y={height * 0.13} size={24} />

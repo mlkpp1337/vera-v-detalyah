@@ -1,12 +1,14 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius } from '../theme/colors';
+import { useThemedStyles } from '../context/Settings';
+import { radius, type Theme } from '../theme/colors';
 
 type Props = { visible: boolean; title: string; message: string; onHide: () => void };
 
 /** Мягкое всплывающее уведомление. Скрывается само через 3 секунды. */
 export function Toast({ visible, title, message, onHide }: Props) {
+  const s = useThemedStyles(makeStyles);
   const anim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -22,43 +24,41 @@ export function Toast({ visible, title, message, onHide }: Props) {
   return (
     <Animated.View
       pointerEvents="none"
-      style={[
-        styles.toast,
-        { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] },
-      ]}
+      style={[s.toast, { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }]}
     >
-      <View style={styles.icon}>
-        <Ionicons name="checkmark" size={18} color="#0F141D" />
+      <View style={s.icon}>
+        <Ionicons name="checkmark" size={18} color={s.iconColor.color} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.message}>{message}</Text>
+        <Text style={s.title}>{title}</Text>
+        <Text style={s.message}>{message}</Text>
       </View>
     </Animated.View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => ({
   toast: {
-    position: 'absolute',
+    position: 'absolute' as const,
     left: 16,
     right: 16,
     bottom: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 12,
-    backgroundColor: '#1D2536',
+    backgroundColor: t.card,
     borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.accentBorder,
+    borderColor: t.accentBorder,
     padding: 14,
-    shadowColor: colors.accent,
+    shadowColor: '#000',
     shadowOpacity: 0.3,
     shadowRadius: 14,
-    shadowOffset: { width: 0, height: 0 },
+    shadowOffset: { width: 0, height: 4 },
     elevation: 8,
   },
-  icon: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  title: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  message: { color: colors.textSecondary, fontSize: 13, marginTop: 2, lineHeight: 18 },
+  icon: { width: 30, height: 30, borderRadius: 15, backgroundColor: t.accent, alignItems: 'center' as const, justifyContent: 'center' as const },
+  iconColor: { color: t.onAccent },
+  title: { color: t.text, fontSize: 15, fontWeight: '700' as const },
+  message: { color: t.textSecondary, fontSize: 13, marginTop: 2, lineHeight: 18 },
 });

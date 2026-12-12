@@ -5,6 +5,13 @@ on:
   push:
     tags: ['v*']
 
+# Значения задаются в GitHub: Settings → Secrets and variables → Actions → Variables.
+# Без них приложение собирается и работает, но без аккаунтов, админки и ссылки на TikTok.
+env:
+  EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+  EXPO_PUBLIC_TIKTOK_URL: ${{ vars.EXPO_PUBLIC_TIKTOK_URL }}
+
 jobs:
   ios:
     runs-on: macos-latest
@@ -15,7 +22,7 @@ jobs:
           node-version: lts/*
           cache: npm
       - run: npm ci
-      - name: Prebuild iOS project
+      - name: Prebuild iOS project (app + widget target)
         run: npx expo prebuild -p ios --clean --no-install
       - name: Pods
         working-directory: ios
@@ -30,6 +37,24 @@ jobs:
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build
+      - name: Ad-hoc sign with App Group entitlement (widget reads streak from the group)
+        working-directory: ios
+        run: |
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -n1)
+          cat > groups.entitlements <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>com.apple.security.application-groups</key>
+            <array><string>group.com.veravdetalyah.app</string></array>
+          </dict></plist>
+          EOF
+          ls "$APP/PlugIns" || echo "no app extensions found"
+          for EXT in "$APP"/PlugIns/*.appex; do
+            [ -d "$EXT" ] && codesign --force --sign - --entitlements groups.entitlements "$EXT"
+          done
+          codesign --force --sign - --entitlements groups.entitlements "$APP"
+          codesign -d --entitlements - "$APP"
       - name: Package .ipa
         working-directory: ios
         run: |

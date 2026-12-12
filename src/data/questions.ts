@@ -4,6 +4,8 @@ import type { Question } from '../types';
 export const LOCAL_QUESTIONS: Question[] = [
   {
     id: 'why-the-cross',
+    lang: 'ru',
+    scene: 'warm',
     title: 'Зачем Бог отдал Сына на крест, если мог просто простить?',
     category: 'god-bible',
     readMinutes: 3,
@@ -57,6 +59,8 @@ export const LOCAL_QUESTIONS: Question[] = [
   },
   {
     id: 'laziness-or-burnout',
+    lang: 'ru',
+    scene: 'night',
     title: 'Грех ли ничего не делать? Где грань между ленью и выгоранием?',
     category: 'sin',
     readMinutes: 3,
@@ -108,6 +112,8 @@ export const LOCAL_QUESTIONS: Question[] = [
   },
   {
     id: 'why-swearing-is-sin',
+    lang: 'ru',
+    scene: 'graphite',
     title: 'Почему сквернословие — это грех, а не просто слова?',
     category: 'sin',
     readMinutes: 3,
@@ -155,6 +161,8 @@ export const LOCAL_QUESTIONS: Question[] = [
   },
   {
     id: 'thief-in-paradise',
+    lang: 'ru',
+    scene: 'warm',
     title: 'Как разбойник попал в рай прямо с креста без добрых дел?',
     category: 'god-bible',
     readMinutes: 3,
@@ -204,6 +212,8 @@ export const LOCAL_QUESTIONS: Question[] = [
   },
   {
     id: 'why-morality-looks-human',
+    lang: 'ru',
+    scene: 'night',
     title: 'Почему у Бога мораль и справедливость похожи на человеческие?',
     category: 'god-bible',
     readMinutes: 3,

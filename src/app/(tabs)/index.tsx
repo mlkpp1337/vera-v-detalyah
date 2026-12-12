@@ -1,18 +1,21 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NightSky } from '../../components/NightSky';
 import { HorizonLine } from '../../components/HorizonLine';
 import { QuestionCard } from '../../components/QuestionCard';
 import { useAppData } from '../../context/AppData';
+import { useSettings, useThemedStyles } from '../../context/Settings';
 import { filterQuestions } from '../../services/questionsService';
-import { CATEGORIES, type CategoryId } from '../../types';
-import { colors, radius } from '../../theme/colors';
+import { CATEGORY_FILTERS, type CategoryId } from '../../types';
+import { radius, type Theme } from '../../theme/colors';
 
 export default function QuestionsScreen() {
   const insets = useSafeAreaInsets();
-  const { questions, loading, refresh } = useAppData();
+  const { t, theme_ } = useSettings();
+  const s = useThemedStyles(makeStyles);
+  const { questions, fallback, loading, refresh } = useAppData();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<CategoryId | 'all'>('all');
 
@@ -20,43 +23,54 @@ export default function QuestionsScreen() {
 
   const header = (
     <View>
-      <Text style={styles.kicker}>ВЕРА В ДЕТАЛЯХ</Text>
-      <Text style={styles.h1}>Сложные вопросы —{'\n'}<Text style={styles.h1Accent}>простые ответы</Text></Text>
+      <Text style={s.kicker}>{t('questions.kicker')}</Text>
+      <Text style={s.h1}>
+        {t('questions.title1')}
+        {'\n'}
+        <Text style={s.h1Accent}>{t('questions.title2')}</Text>
+      </Text>
       <HorizonLine faded style={{ marginVertical: 16 }} />
 
-      <View style={styles.search}>
-        <Ionicons name="search" size={18} color={colors.textMuted} />
+      <View style={s.search}>
+        <Ionicons name="search" size={18} color={theme_.textMuted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Какой вопрос тебя волнует?"
-          placeholderTextColor={colors.textMuted}
-          style={styles.input}
+          placeholder={t('questions.search')}
+          placeholderTextColor={theme_.textMuted}
+          style={s.input}
           returnKeyType="search"
           autoCorrect={false}
         />
         {query.length > 0 && (
           <Pressable onPress={() => setQuery('')} hitSlop={10}>
-            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+            <Ionicons name="close-circle" size={18} color={theme_.textMuted} />
           </Pressable>
         )}
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={{ gap: 8, paddingRight: 16 }}>
-        {CATEGORIES.map((c) => {
-          const active = c.id === category;
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chips} contentContainerStyle={{ gap: 8, paddingRight: 16 }}>
+        {CATEGORY_FILTERS.map((id) => {
+          const active = id === category;
           return (
-            <Pressable key={c.id} onPress={() => setCategory(c.id)} style={[styles.chip, active && styles.chipActive]}>
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{c.label}</Text>
+            <Pressable key={id} onPress={() => setCategory(id)} style={[s.chip, active && s.chipActive]}>
+              <Text style={[s.chipText, active && s.chipTextActive]}>{t(`cat.${id}`)}</Text>
             </Pressable>
           );
         })}
       </ScrollView>
+
+      {fallback && (
+        <View style={s.note}>
+          <Ionicons name="language-outline" size={16} color={theme_.accent} />
+          <Text style={s.noteText}>{t('questions.fallbackNote')}</Text>
+        </View>
+      )}
     </View>
   );
 
   return (
-    <View style={styles.root}>
+    <View style={s.root}>
       <NightSky variant="night" glowY={0.12} />
       <FlatList
         data={filtered}
@@ -65,51 +79,63 @@ export default function QuestionsScreen() {
         ListHeaderComponent={header}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 32 }}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={colors.accent} />}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={theme_.accent} />}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons name="search-outline" size={36} color={colors.accent} />
-            <Text style={styles.emptyTitle}>Ничего не нашлось</Text>
-            <Text style={styles.emptyText}>
-              Попробуй другие слова — или предложи этот вопрос во вкладке «О проекте».
-            </Text>
-          </View>
+          loading ? undefined : (
+            <View style={s.empty}>
+              <Ionicons name="search-outline" size={36} color={theme_.accent} />
+              <Text style={s.emptyTitle}>{t('questions.emptyTitle')}</Text>
+              <Text style={s.emptyText}>{t('questions.emptyText')}</Text>
+            </View>
+          )
         }
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
-  kicker: { color: colors.accent, fontSize: 12, fontWeight: '800', letterSpacing: 2 },
-  h1: { color: colors.text, fontSize: 28, fontWeight: '800', lineHeight: 34, marginTop: 8 },
-  h1Accent: { color: colors.accent },
+const makeStyles = (t: Theme) => ({
+  root: { flex: 1, backgroundColor: t.background },
+  kicker: { color: t.accent, fontSize: 12, fontWeight: '800' as const, letterSpacing: 2 },
+  h1: { color: t.text, fontSize: 28, fontWeight: '800' as const, lineHeight: 34, marginTop: 8 },
+  h1Accent: { color: t.accent },
   search: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
-    backgroundColor: colors.card,
+    backgroundColor: t.card,
     borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.cardBorder,
+    borderColor: t.cardBorder,
     paddingHorizontal: 14,
     height: 50,
   },
-  input: { flex: 1, color: colors.text, fontSize: 15 },
+  input: { flex: 1, color: t.text, fontSize: 15 },
   chips: { marginTop: 14, marginBottom: 18, marginRight: -16 },
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.cardBorder,
-    backgroundColor: 'rgba(23, 30, 43, 0.85)',
+    borderColor: t.cardBorder,
+    backgroundColor: t.cardTranslucent,
   },
-  chipActive: { borderColor: colors.accent, backgroundColor: 'rgba(245, 166, 35, 0.14)' },
-  chipText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
-  chipTextActive: { color: colors.accent },
-  empty: { alignItems: 'center', paddingVertical: 48, paddingHorizontal: 24 },
-  emptyTitle: { color: colors.text, fontSize: 17, fontWeight: '700', marginTop: 12 },
-  emptyText: { color: colors.textSecondary, fontSize: 14, textAlign: 'center', marginTop: 6, lineHeight: 20 },
+  chipActive: { borderColor: t.accent, backgroundColor: t.accentSoft },
+  chipText: { color: t.textSecondary, fontSize: 13, fontWeight: '600' as const },
+  chipTextActive: { color: t.accent },
+  note: {
+    flexDirection: 'row' as const,
+    gap: 8,
+    alignItems: 'center' as const,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: t.accentSoft,
+    borderWidth: 1,
+    borderColor: t.accentBorder,
+    marginBottom: 14,
+  },
+  noteText: { flex: 1, color: t.textSecondary, fontSize: 13, lineHeight: 18 },
+  empty: { alignItems: 'center' as const, paddingVertical: 48, paddingHorizontal: 24 },
+  emptyTitle: { color: t.text, fontSize: 17, fontWeight: '700' as const, marginTop: 12 },
+  emptyText: { color: t.textSecondary, fontSize: 14, textAlign: 'center' as const, marginTop: 6, lineHeight: 20 },
 });

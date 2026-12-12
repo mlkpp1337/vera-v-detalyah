@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../context/Settings';
 
 type Props = {
   style?: ViewStyle;
@@ -10,29 +11,21 @@ type Props = {
 };
 
 /** Тонкая светящаяся линия горизонта — символ света из видео. */
-export function HorizonLine({ style, faded = false, color = '#FFFFFF' }: Props) {
+export function HorizonLine({ style, faded = false, color }: Props) {
+  const theme = useTheme();
+  const c = color ?? theme.horizon;
   if (faded) {
     return (
       <View style={[styles.wrap, style]}>
-        <LinearGradient
-          colors={['transparent', color, 'transparent']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.glow}
-        />
-        <LinearGradient
-          colors={['transparent', color, 'transparent']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.line}
-        />
+        <LinearGradient colors={['transparent', c, 'transparent']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.glow} />
+        <LinearGradient colors={['transparent', c, 'transparent']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.line} />
       </View>
     );
   }
   return (
     <View style={[styles.wrap, style]}>
-      <View style={[styles.glow, { backgroundColor: color }]} />
-      <View style={[styles.line, { backgroundColor: color, shadowColor: color }]} />
+      <View style={[styles.glow, { backgroundColor: c }]} />
+      <View style={[styles.line, { backgroundColor: c, shadowColor: c }]} />
     </View>
   );
 }
@@ -40,11 +33,5 @@ export function HorizonLine({ style, faded = false, color = '#FFFFFF' }: Props) 
 const styles = StyleSheet.create({
   wrap: { height: 10, justifyContent: 'center', width: '100%' },
   glow: { position: 'absolute', left: 0, right: 0, height: 8, opacity: 0.12, borderRadius: 4 },
-  line: {
-    height: 1.5,
-    opacity: 0.9,
-    shadowOpacity: 0.9,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 0 },
-  },
+  line: { height: 1.5, opacity: 0.9, shadowOpacity: 0.9, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
 });

@@ -5,39 +5,61 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppDataProvider } from '../context/AppData';
+import { AuthProvider } from '../context/Auth';
+import { SettingsProvider, useSettings } from '../context/Settings';
+import { StreakProvider } from '../context/Streak';
 import { IntroSplash } from '../components/IntroSplash';
-import { colors } from '../theme/colors';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-export default function RootLayout() {
+function AppShell() {
+  const { theme_, ready } = useSettings();
   const [introDone, setIntroDone] = useState(false);
 
   useEffect(() => {
-    // Нативная заставка того же цвета сменяется анимированной сразу после первого кадра.
-    SplashScreen.hideAsync().catch(() => undefined);
-  }, []);
+    // Нативная заставка — пустой фон того же цвета; как только настройки прочитаны, сразу показываем «Вера в деталях».
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
 
   const finishIntro = useCallback(() => setIntroDone(true), []);
 
   return (
+    <View style={{ flex: 1, backgroundColor: theme_.background }}>
+      <StatusBar style={!introDone || theme_.dark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme_.background },
+          animation: 'fade_from_bottom',
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="question/[id]" />
+        <Stack.Screen name="bible/[book]" />
+        <Stack.Screen name="bible/read" />
+        <Stack.Screen name="bible/translations" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="about" />
+        <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="auth-callback" />
+        <Stack.Screen name="admin/editor" />
+      </Stack>
+      {ready && !introDone && <IntroSplash onFinish={finishIntro} />}
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  return (
     <SafeAreaProvider>
-      <AppDataProvider>
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
-          <StatusBar style="light" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.background },
-              animation: 'fade_from_bottom',
-            }}
-          >
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="question/[id]" />
-          </Stack>
-          {!introDone && <IntroSplash onFinish={finishIntro} />}
-        </View>
-      </AppDataProvider>
+      <SettingsProvider>
+        <AuthProvider>
+          <StreakProvider>
+            <AppDataProvider>
+              <AppShell />
+            </AppDataProvider>
+          </StreakProvider>
+        </AuthProvider>
+      </SettingsProvider>
     </SafeAreaProvider>
   );
 }
