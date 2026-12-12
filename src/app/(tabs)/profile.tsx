@@ -1,6 +1,9 @@
 import React from 'react';
-import { Alert, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { pickWallpaper, removeWallpaper } from '../../services/wallpaper';
 import { requestAddWidget } from '../../widgets/bridge';
+import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,7 +19,8 @@ import { radius, THEME_NAMES, themes, type Theme } from '../../theme/colors';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { t, theme_, lang, setLang, theme, setTheme, translation } = useSettings();
+  const { t, theme_, lang, setLang, theme, setTheme, translation, wallpaper, setWallpaper, wallpaperDim, setWallpaperDim } =
+    useSettings();
   const s = useThemedStyles(makeStyles);
   const { available, profile, isAdmin, signOut } = useAuth();
   const { stats, sessionSeconds } = useStreak();
@@ -26,6 +30,21 @@ export default function ProfileScreen() {
 
   const shareStreak = () => {
     Share.share({ message: t('profile.shareText', { n: stats.current, b: stats.best }) }).catch(() => undefined);
+  };
+
+  const chooseWallpaper = async () => {
+    try {
+      const uri = await pickWallpaper(wallpaper);
+      if (uri) setWallpaper(uri);
+    } catch (e) {
+      console.warn('[wallpaper]', e);
+      Alert.alert(t('profile.wallpaper'), t('profile.wallpaperFail'));
+    }
+  };
+
+  const clearWallpaper = () => {
+    removeWallpaper(wallpaper);
+    setWallpaper(null);
   };
 
   const addWidget = async () => {
@@ -130,6 +149,45 @@ export default function ProfileScreen() {
             ))}
           </View>
 
+          <Text style={[s.label, { marginTop: 18 }]}>{t('profile.wallpaper')}</Text>
+          <View style={s.wallRow}>
+            {wallpaper ? (
+              <Image source={{ uri: wallpaper }} style={s.wallThumb} />
+            ) : (
+              <View style={[s.wallThumb, s.wallEmpty]}>
+                <Ionicons name="image-outline" size={22} color={theme_.textMuted} />
+              </View>
+            )}
+            <View style={{ flex: 1, gap: 8 }}>
+              <Text style={s.small}>{t('profile.wallpaperSub')}</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable style={[s.smallBtn, s.smallBtnAccent]} onPress={chooseWallpaper}>
+                  <Text style={[s.smallBtnText, { color: theme_.onAccent }]}>{t('profile.wallpaperPick')}</Text>
+                </Pressable>
+                {wallpaper && (
+                  <Pressable style={s.smallBtn} onPress={clearWallpaper}>
+                    <Text style={s.smallBtnText}>{t('profile.wallpaperRemove')}</Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          </View>
+          {wallpaper && (
+            <>
+              <Text style={[s.label, { marginTop: 12 }]}>{t('profile.wallpaperDim')}</Text>
+              <View style={s.segment}>
+                {DIM_LEVELS.map((v) => {
+                  const active = Math.abs(wallpaperDim - v) < 0.01;
+                  return (
+                    <Pressable key={v} onPress={() => setWallpaperDim(v)} style={[s.segItem, active && s.segActive]}>
+                      <Text style={[s.segText, active && s.segTextActive]}>{Math.round(v * 100)}%</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
+
           <Pressable style={s.linkRow} onPress={() => router.push('/bible/translations')}>
             <Ionicons name="book-outline" size={20} color={theme_.accent} />
             <View style={{ flex: 1 }}>
@@ -158,12 +216,32 @@ export default function ProfileScreen() {
         </View>
 
         <Text style={s.footer}>{t('support.short')}</Text>
+        <Text style={s.version}>
+          v{Constants.expoConfig?.version ?? '?'}
+          {Updates.isEnabled && !Updates.isEmbeddedLaunch && Updates.updateId ? ` · ${Updates.updateId.slice(0, 8)}` : ''}
+        </Text>
       </ScrollView>
     </View>
   );
 }
 
+const DIM_LEVELS = [0.2, 0.45, 0.65, 0.8];
+
 const makeStyles = (t: Theme) => ({
+  wallRow: { flexDirection: 'row' as const, gap: 12, alignItems: 'center' as const },
+  wallThumb: { width: 64, height: 96, borderRadius: 10, borderWidth: 1, borderColor: t.cardBorder },
+  wallEmpty: { backgroundColor: t.inputBg, alignItems: 'center' as const, justifyContent: 'center' as const },
+  smallBtn: {
+    paddingHorizontal: 14,
+    height: 36,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: t.cardBorder,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  smallBtnAccent: { backgroundColor: t.accent, borderColor: t.accent },
+  smallBtnText: { color: t.text, fontSize: 13, fontWeight: '700' as const },
   root: { flex: 1, backgroundColor: t.background },
   h1: { color: t.text, fontSize: 28, fontWeight: '800' as const, marginBottom: 16 },
   card: {
@@ -272,5 +350,6 @@ const makeStyles = (t: Theme) => ({
     borderTopColor: t.cardBorder,
   },
   linkText: { color: t.text, fontSize: 15, fontWeight: '700' as const },
+  version: { color: t.textMuted, fontSize: 11, textAlign: 'center' as const, marginTop: 6, opacity: 0.7 },
   footer: { color: t.textMuted, fontSize: 12, textAlign: 'center' as const, marginTop: 10, lineHeight: 18 },
 });

@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NightSky } from '../../components/NightSky';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { useAuth } from '../../context/Auth';
+import { useInbox } from '../../context/Inbox';
 import { useSettings, useThemedStyles } from '../../context/Settings';
 import { useBible } from '../../bible/useBible';
 import { lookupVerses } from '../../bible/reference';
@@ -13,7 +14,6 @@ import {
   listMessages,
   MESSAGE_MAX,
   sendMessage,
-  subscribeIncoming,
   type Message,
   type MessageKind,
 } from '../../services/socialService';
@@ -29,6 +29,7 @@ export default function ChatScreen() {
   const { t, theme_ } = useSettings();
   const s = useThemedStyles(makeStyles);
   const { profile } = useAuth();
+  const { addListener, markRead, setActiveChat } = useInbox();
   const { data: bible } = useBible();
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,13 +52,41 @@ export default function ChatScreen() {
     };
   }, [friendId, t]);
 
+  const reload = useCallback(() => {
+    listMessages(friendId)
+      .then(setMessages)
+      .catch(() => undefined);
+  }, [friendId]);
+
+  // Пока чат на экране: его сообщения сразу прочитаны и не всплывают уведомлением.
+  useFocusEffect(
+    useCallback(() => {
+      setActiveChat(friendId);
+      markRead(friendId);
+      return () => setActiveChat(null);
+    }, [friendId, setActiveChat, markRead]),
+  );
+
+  useEffect(
+    () =>
+      addListener((m) => {
+        if (m.sender !== friendId) return;
+        setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [m, ...prev]));
+        markRead(friendId);
+      }),
+    [addListener, friendId, markRead],
+  );
+
+  // Вернулись в приложение: догружаем то, что пришло, пока подключение было закрыто.
   useEffect(() => {
-    if (!profile) return;
-    return subscribeIncoming(profile.id, (m) => {
-      if (m.sender !== friendId) return;
-      setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [m, ...prev]));
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') {
+        reload();
+        markRead(friendId);
+      }
     });
-  }, [profile, friendId]);
+    return () => sub.remove();
+  }, [reload, markRead, friendId]);
 
   const push = async (kind: MessageKind, body: string, ref: string | null) => {
     setSending(true);

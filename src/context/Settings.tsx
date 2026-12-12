@@ -15,6 +15,9 @@ type Stored = {
   theme: ThemeName;
   translationByLang: Record<Lang, string>;
   lastRead: ReadingPosition | null;
+  /** Своё фото фоном (file:// в документах приложения) и затемнение поверх него, 0..0.85. */
+  wallpaper: string | null;
+  wallpaperDim: number;
 };
 
 const DEFAULTS: Stored = {
@@ -22,6 +25,8 @@ const DEFAULTS: Stored = {
   theme: 'sky',
   translationByLang: { ...DEFAULT_TRANSLATION },
   lastRead: null,
+  wallpaper: null,
+  wallpaperDim: 0.45,
 };
 
 type SettingsValue = Stored & {
@@ -33,6 +38,8 @@ type SettingsValue = Stored & {
   setTheme: (n: ThemeName) => void;
   setTranslation: (id: string) => void;
   setLastRead: (p: ReadingPosition) => void;
+  setWallpaper: (uri: string | null) => void;
+  setWallpaperDim: (v: number) => void;
 };
 
 const Ctx = createContext<SettingsValue | null>(null);
@@ -46,7 +53,9 @@ function sanitize(raw: unknown): Stored {
   const lr = r.lastRead;
   const lastRead =
     lr && typeof lr.translation === 'string' && Number.isInteger(lr.book) && Number.isInteger(lr.chapter) ? lr : null;
-  return { lang, theme, translationByLang: tbl, lastRead };
+  const wallpaper = typeof r.wallpaper === 'string' && r.wallpaper.startsWith('file:') ? r.wallpaper : null;
+  const dim = typeof r.wallpaperDim === 'number' && Number.isFinite(r.wallpaperDim) ? r.wallpaperDim : DEFAULTS.wallpaperDim;
+  return { lang, theme, translationByLang: tbl, lastRead, wallpaper, wallpaperDim: Math.min(0.85, Math.max(0, dim)) };
 }
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
@@ -79,6 +88,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setTheme: (theme) => update((s) => ({ ...s, theme })),
       setTranslation: (id) => update((s) => ({ ...s, translationByLang: { ...s.translationByLang, [s.lang]: id } })),
       setLastRead: (p) => update((s) => ({ ...s, lastRead: p })),
+      setWallpaper: (uri) => update((s) => ({ ...s, wallpaper: uri })),
+      setWallpaperDim: (v) => update((s) => ({ ...s, wallpaperDim: Math.min(0.85, Math.max(0, v)) })),
     }),
     [state, ready, update],
   );

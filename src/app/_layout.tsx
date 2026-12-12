@@ -9,6 +9,9 @@ import { AuthProvider } from '../context/Auth';
 import { SettingsProvider, useSettings } from '../context/Settings';
 import { StreakProvider } from '../context/Streak';
 import { IntroSplash } from '../components/IntroSplash';
+import { InAppBanner } from '../components/InAppBanner';
+import { PushManager } from '../components/PushManager';
+import { InboxProvider } from '../context/Inbox';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -39,12 +42,15 @@ function AppShell() {
         <Stack.Screen name="bible/read" />
         <Stack.Screen name="bible/translations" options={{ presentation: 'modal' }} />
         <Stack.Screen name="about" />
+        <Stack.Screen name="ask" />
         <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
         <Stack.Screen name="auth-callback" />
         <Stack.Screen name="admin/editor" />
         <Stack.Screen name="chat/[id]" />
         <Stack.Screen name="share-friend" options={{ presentation: 'modal' }} />
       </Stack>
+      {introDone && <InAppBanner />}
+      {introDone && <PushManager />}
       {ready && !introDone && <IntroSplash onFinish={finishIntro} />}
     </View>
   );
@@ -57,7 +63,9 @@ export default function RootLayout() {
         <AuthProvider>
           <StreakProvider>
             <AppDataProvider>
-              <AppShell />
+              <InboxProvider>
+                <AppShell />
+              </InboxProvider>
             </AppDataProvider>
           </StreakProvider>
         </AuthProvider>

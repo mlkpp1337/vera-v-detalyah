@@ -1,9 +1,7 @@
 import React from 'react';
 import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import type { Lang } from '../i18n/strings';
-import type { StreakStats } from '../services/streak';
-import { ANDROID_WIDGET_NAME, APP_GROUP, buildPayload } from './shared';
+import { ANDROID_WIDGET_NAME, APP_GROUP, type WidgetPayload } from './shared';
 
 // В Expo Go нативных модулей виджетов нет — там просто ничего не делаем.
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
@@ -25,9 +23,42 @@ export async function requestAddWidget(): Promise<'pinned' | 'manual' | 'expo-go
   }
 }
 
-export function publishStreakToWidgets(stats: StreakStats, lang: Lang): void {
+/** Достаёт группы приложений из XML-части профиля подписи (бинарная обёртка CMS, сам plist — ASCII). */
+export function parseAppGroups(provision: string): string[] {
+  const m = provision.match(/<key>com\.apple\.security\.application-groups<\/key>\s*<array>([\s\S]*?)<\/array>/);
+  if (!m) return [];
+  return Array.from(m[1].matchAll(/<string>([^<]+)<\/string>/g), (x) => x[1].trim()).filter((g) => g.startsWith('group.'));
+}
+
+let iosGroups: string[] | null = null;
+
+/**
+ * Sideloadly/AltStore при переподписи меняют имя группы (например, дописывают ID команды).
+ * Если писать в старое имя, iOS молча сохраняет данные только в контейнер приложения — виджет их не видит.
+ * Поэтому пишем во все группы из реального профиля плюс в исходную.
+ */
+async function resolveIosGroups(): Promise<string[]> {
+  if (iosGroups) return iosGroups;
+  const found: string[] = [];
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { File, Paths } = require('expo-file-system');
+    const f = new File(Paths.bundle, 'embedded.mobileprovision');
+    if (f.exists) {
+      const bytes: Uint8Array = await f.bytes();
+      let s = '';
+      for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+      found.push(...parseAppGroups(s));
+    }
+  } catch (e) {
+    console.warn('[widgets] provision read failed', e);
+  }
+  iosGroups = Array.from(new Set([...found, APP_GROUP]));
+  return iosGroups;
+}
+
+export function publishToWidgets(payload: WidgetPayload): void {
   if (isExpoGo) return;
-  const payload = buildPayload(stats, lang);
   try {
     if (Platform.OS === 'android') {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -41,9 +72,13 @@ export function publishStreakToWidgets(stats: StreakStats, lang: Lang): void {
     } else if (Platform.OS === 'ios') {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { ExtensionStorage } = require('@bacons/apple-targets');
-      const storage = new ExtensionStorage(APP_GROUP);
-      storage.set('streak', JSON.stringify(payload));
-      ExtensionStorage.reloadWidget();
+      const json = JSON.stringify(payload);
+      resolveIosGroups()
+        .then((groups) => {
+          for (const g of groups) new ExtensionStorage(g).set('streak', json);
+          ExtensionStorage.reloadWidget();
+        })
+        .catch((e) => console.warn('[widgets] update failed', e));
     }
   } catch (e) {
     console.warn('[widgets] update failed', e);

@@ -1,6 +1,6 @@
 import { Asset } from 'expo-asset';
 import { Directory, File, Paths } from 'expo-file-system';
-import { convertGetBible, isBibleData } from './convert';
+import { convertBolls, convertGetBible, isBibleData } from './convert';
 import type { BibleData, TranslationInfo } from './types';
 
 /** Встроенные переводы (общественное достояние), работают без интернета. Файлы собирает scripts/build_bible.py. */
@@ -30,6 +30,34 @@ const BUNDLED: (TranslationInfo & { module: number })[] = [
 const CATALOG_URL = 'https://api.getbible.net/v2/translations.json';
 const translationUrl = (id: string) => `https://api.getbible.net/v2/${encodeURIComponent(id)}.json`;
 const ID_RE = /^[a-z0-9_-]{1,40}$/i;
+
+/** Русские переводы с bolls.life (у getBible из русских свободен только синодальный). Скачиваются по запросу пользователя. */
+const BOLLS_LANGS_URL = 'https://bolls.life/static/bolls/app/views/languages.json';
+const BOLLS_PREFIX = 'bolls-';
+const BOLLS_CODE_RE = /^[A-Z0-9]{2,12}$/;
+const bollsTextUrl = (code: string) => `https://bolls.life/static/translations/${code}.json`;
+const bollsBooksUrl = (code: string) => `https://bolls.life/get-books/${code}/`;
+const BOLLS_LICENSE = '© правообладатели перевода; текст — bolls.life';
+
+type BollsLanguage = { language?: string; translations?: { short_name?: string; full_name?: string }[] };
+
+async function fetchBollsRussian(): Promise<TranslationInfo[]> {
+  const res = await fetch(BOLLS_LANGS_URL);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const langs = (await res.json()) as BollsLanguage[];
+  const ru = langs.filter((l) => /русск|russian/i.test(l.language ?? ''));
+  return ru
+    .flatMap((l) => l.translations ?? [])
+    .filter((x) => x.short_name && BOLLS_CODE_RE.test(x.short_name) && x.short_name !== 'SYNOD')
+    .map((x) => ({
+      id: BOLLS_PREFIX + x.short_name,
+      name: (x.full_name ?? x.short_name ?? '').trim(),
+      lang: 'ru',
+      language: 'Русский',
+      license: BOLLS_LICENSE,
+      bundled: false,
+    }));
+}
 
 const dir = () => new Directory(Paths.document, 'bible');
 const fileFor = (id: string) => new File(dir(), `${id}.bjson`);
@@ -96,6 +124,14 @@ type CatalogEntry = {
 
 /** Каталог getBible: только переводы со свободной лицензией (Public Domain / Creative Commons). */
 export async function fetchCatalog(): Promise<TranslationInfo[]> {
+  // Один источник недоступен — показываем то, что пришло из другого.
+  const [gb, bolls] = await Promise.allSettled([fetchGetBibleCatalog(), fetchBollsRussian()]);
+  if (gb.status === 'rejected' && bolls.status === 'rejected') throw gb.reason;
+  const list = [...(bolls.status === 'fulfilled' ? bolls.value : []), ...(gb.status === 'fulfilled' ? gb.value : [])];
+  return list.sort((a, b) => a.language.localeCompare(b.language) || a.name.localeCompare(b.name));
+}
+
+async function fetchGetBibleCatalog(): Promise<TranslationInfo[]> {
   const res = await fetch(CATALOG_URL);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = (await res.json()) as Record<string, CatalogEntry>;
@@ -118,9 +154,18 @@ export async function fetchCatalog(): Promise<TranslationInfo[]> {
 
 export async function downloadTranslation(info: TranslationInfo): Promise<void> {
   if (!ID_RE.test(info.id)) throw new Error('bad id');
-  const res = await fetch(translationUrl(info.id));
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = convertGetBible(await res.json());
+  let data: BibleData;
+  if (info.id.startsWith(BOLLS_PREFIX)) {
+    const code = info.id.slice(BOLLS_PREFIX.length);
+    if (!BOLLS_CODE_RE.test(code)) throw new Error('bad id');
+    const [tr, br] = await Promise.all([fetch(bollsTextUrl(code)), fetch(bollsBooksUrl(code))]);
+    if (!tr.ok || !br.ok) throw new Error(`HTTP ${tr.status}/${br.status}`);
+    data = convertBolls(await tr.json(), await br.json(), { id: info.id, name: info.name, license: info.license });
+  } else {
+    const res = await fetch(translationUrl(info.id));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    data = convertGetBible(await res.json());
+  }
   const d = dir();
   if (!d.exists) d.create({ intermediates: true, idempotent: true });
   const f = fileFor(info.id);

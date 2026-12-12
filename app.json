@@ -2,8 +2,9 @@
   "expo": {
     "name": "Вера в деталях",
     "slug": "vera-v-detalyah",
+    "owner": "morrix1337s-team",
     "scheme": "veravdetalyah",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -41,6 +42,14 @@
       "expo-asset",
       "expo-web-browser",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Нужно, чтобы выбрать своё фото для фона приложения.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "react-native-android-widget",
         {
           "widgets": [
@@ -49,16 +58,19 @@
               "label": "Вера в деталях — серия",
               "description": "Дни подряд со звёздами",
               "minWidth": "180dp",
-              "minHeight": "110dp",
-              "targetCellWidth": 3,
-              "targetCellHeight": 2,
+              "minHeight": "180dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 3,
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000
             }
           ]
         }
       ],
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      "./plugins/withoutPushEntitlement",
+      ["expo-notifications", { "color": "#F5A623" }],
+      "expo-updates"
     ]
   }
 }

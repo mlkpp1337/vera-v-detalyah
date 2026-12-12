@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NightSky } from '../../components/NightSky';
 import { useAuth } from '../../context/Auth';
+import { badgeText, useInbox } from '../../context/Inbox';
 import { useSettings, useThemedStyles } from '../../context/Settings';
 import {
   acceptFriend,
@@ -14,7 +15,6 @@ import {
   listFriends,
   removeFriendship,
   sendFriendRequest,
-  subscribeIncoming,
   type Friend,
   type FoundUser,
   type Message,
@@ -26,6 +26,7 @@ export default function FriendsScreen() {
   const { t, theme_ } = useSettings();
   const s = useThemedStyles(makeStyles);
   const { profile, available } = useAuth();
+  const { unread, friendsVersion, addListener, refresh } = useInbox();
   const [friends, setFriends] = useState<Friend[]>([]);
   const [last, setLast] = useState<Map<string, Message>>(new Map());
   const [code, setCode] = useState<string | null>(null);
@@ -34,9 +35,10 @@ export default function FriendsScreen() {
   const [found, setFound] = useState<FoundUser | null | 'none'>(null);
   const [note, setNote] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  // silent: автообновление без крутилки сверху.
+  const load = useCallback(async (silent = false) => {
     if (!profile) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const [f, l, c] = await Promise.all([listFriends(), lastMessages(), getMyFriendCode()]);
       setFriends(f);
@@ -52,13 +54,15 @@ export default function FriendsScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+      refresh();
+    }, [load, refresh]),
   );
 
+  // Новое сообщение сразу поднимает чат наверх; новая или принятая заявка перезагружает список.
+  useEffect(() => addListener((m) => setLast((prev) => new Map(prev).set(m.sender, m))), [addListener]);
   useEffect(() => {
-    if (!profile) return;
-    return subscribeIncoming(profile.id, (m) => setLast((prev) => new Map(prev).set(m.sender, m)));
-  }, [profile]);
+    if (friendsVersion > 0) load(true);
+  }, [friendsVersion, load]);
 
   if (!profile) {
     return (
@@ -94,7 +98,7 @@ export default function FriendsScreen() {
       setNote(r === 'sent' ? t('friends.sent') : t('friends.exists'));
       setFound(null);
       setQuery('');
-      load();
+      load(true);
     } catch {
       setNote(t('common.error'));
     }
@@ -106,7 +110,8 @@ export default function FriendsScreen() {
     } catch {
       Alert.alert(t('common.error'));
     }
-    load();
+    load(true);
+    refresh();
   };
 
   const confirmRemove = (f: Friend) =>
@@ -134,7 +139,16 @@ export default function FriendsScreen() {
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={theme_.accent} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => {
+              load();
+              refresh();
+            }}
+            tintColor={theme_.accent}
+          />
+        }
       >
         <Text style={s.h1}>{t('friends.title')}</Text>
 
@@ -224,11 +238,17 @@ export default function FriendsScreen() {
                 <Text style={s.name} numberOfLines={1}>
                   {f.name || t('friends.unnamed')}
                 </Text>
-                <Text style={s.small} numberOfLines={1}>
+                <Text style={[s.small, (unread.get(f.userId) ?? 0) > 0 && s.unreadText]} numberOfLines={1}>
                   {preview(last.get(f.userId))}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={theme_.textMuted} />
+              {(unread.get(f.userId) ?? 0) > 0 ? (
+                <View style={s.unreadBadge}>
+                  <Text style={s.unreadBadgeText}>{badgeText(unread.get(f.userId) ?? 0)}</Text>
+                </View>
+              ) : (
+                <Ionicons name="chevron-forward" size={18} color={theme_.textMuted} />
+              )}
             </Pressable>
           ))
         )}
@@ -264,6 +284,17 @@ function Avatar({ s, color }: { s: ReturnType<typeof makeStyles>; color: string 
 
 const makeStyles = (t: Theme) => ({
   root: { flex: 1, backgroundColor: t.background },
+  unreadText: { color: t.text, fontWeight: '700' as const },
+  unreadBadge: {
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 6,
+    borderRadius: 11,
+    backgroundColor: '#FF3B30',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  unreadBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' as const },
   center: { alignItems: 'center' as const, paddingHorizontal: 30, gap: 14 },
   h1: { color: t.text, fontSize: 28, fontWeight: '800' as const, marginBottom: 16 },
   card: {

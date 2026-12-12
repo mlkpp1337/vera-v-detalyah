@@ -212,17 +212,90 @@ drop policy if exists "delete own messages" on public.messages;
 create policy "delete own messages" on public.messages for delete
   using (sender = auth.uid());
 
--- Новые сообщения приходят в приложение сразу (Supabase Realtime).
+-- Прочитано ли сообщение получателем (для счётчика на вкладке «Друзья»).
+alter table public.messages add column if not exists read_at timestamptz;
+create index if not exists messages_unread_idx on public.messages (recipient) where read_at is null;
+
+-- Отметить прочитанными все сообщения от друга. Менять можно только read_at и только во входящих.
+create or replace function public.mark_read(friend uuid)
+returns integer
+language sql
+volatile
+security definer set search_path = public
+as $$
+  with upd as (
+    update public.messages set read_at = now()
+    where recipient = auth.uid() and sender = friend and read_at is null
+    returning 1
+  )
+  select count(*)::int from upd;
+$$;
+
+-- Сколько непрочитанных от каждого собеседника.
+create or replace function public.unread_counts()
+returns table (sender uuid, n integer)
+language sql
+stable
+security definer set search_path = public
+as $$
+  select m.sender, count(*)::int
+  from public.messages m
+  where m.recipient = auth.uid() and m.read_at is null
+  group by m.sender;
+$$;
+
+-- Новые сообщения и заявки в друзья приходят в приложение сразу (Supabase Realtime).
 do $$
+declare t text;
 begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
-     and not exists (
-       select 1 from pg_publication_tables
-       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages'
-     ) then
-    alter publication supabase_realtime add table public.messages;
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['messages', 'friendships'] loop
+      if not exists (
+        select 1 from pg_publication_tables
+        where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+      ) then
+        execute format('alter publication supabase_realtime add table public.%I', t);
+      end if;
+    end loop;
   end if;
 end;
+$$;
+
+-- ─── Push-уведомления ─────────────────────────────────────────────────────────
+-- Токены Expo Push телефонов. Читает их только серверная функция push (ключом service_role), не приложение.
+create table if not exists public.push_tokens (
+  token text primary key check (token ~ '^Expo(nent)?PushToken\[.+\]$' and char_length(token) <= 200),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  platform text not null default 'android' check (platform in ('android', 'ios')),
+  lang text not null default 'ru' check (lang in ('ru', 'en', 'kk')),
+  updated_at timestamptz not null default now()
+);
+create index if not exists push_tokens_user_idx on public.push_tokens (user_id);
+
+alter table public.push_tokens enable row level security;
+
+-- Отвязать токен при выходе из аккаунта (только свой).
+create or replace function public.unregister_push_token(p_token text)
+returns void
+language sql
+volatile
+security definer set search_path = public
+as $$
+  delete from public.push_tokens where token = p_token and user_id = auth.uid();
+$$;
+
+-- Привязать токен к текущему пользователю (если на телефоне раньше был другой аккаунт — токен переходит).
+create or replace function public.register_push_token(p_token text, p_platform text, p_lang text)
+returns void
+language sql
+volatile
+security definer set search_path = public
+as $$
+  insert into public.push_tokens (token, user_id, platform, lang, updated_at)
+  select p_token, auth.uid(), p_platform, p_lang, now()
+  where auth.uid() is not null
+  on conflict (token) do update
+    set user_id = excluded.user_id, platform = excluded.platform, lang = excluded.lang, updated_at = now();
 $$;
 
 -- ─── Доступ к таблицам через API ──────────────────────────────────────────────
@@ -243,8 +316,14 @@ grant update (status) on public.friendships to authenticated;
 grant select, insert, delete on public.messages to authenticated;
 grant execute on function public.are_friends(uuid, uuid) to authenticated;
 grant execute on function public.find_user(text) to authenticated;
+grant execute on function public.mark_read(uuid) to authenticated;
+grant execute on function public.unread_counts() to authenticated;
+revoke execute on function public.unregister_push_token(text) from public, anon;
+grant execute on function public.unregister_push_token(text) to authenticated;
+revoke execute on function public.register_push_token(text, text, text) from public, anon;
+grant execute on function public.register_push_token(text, text, text) to authenticated;
 grant usage on all sequences in schema public to anon, authenticated;
 
 -- ─── Назначить себя администратором ────────────────────────────────────────────
 -- 1) Зарегистрируйся в приложении. 2) Подставь свой email и выполни:
--- update public.profiles set role = 'admin' where email = 'твой@email';
+-- update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'твой@email');

@@ -1,0 +1,37 @@
+name: Publish update (over the air)
+
+# Отправляет новый JavaScript-код на уже установленные приложения через EAS Update.
+# Работает только для изменений без новых нативных модулей; иначе нужна новая сборка (и новый "version" в app.json).
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: 'Что изменилось'
+        required: true
+        default: 'Обновление'
+
+env:
+  EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+  EXPO_PUBLIC_TIKTOK_URL: ${{ vars.EXPO_PUBLIC_TIKTOK_URL }}
+  EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+  EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - name: Check settings
+        run: |
+          [ -n "$EAS_PROJECT_ID" ] || { echo "::error::Variable EAS_PROJECT_ID is not set"; exit 1; }
+          [ -n "$EXPO_TOKEN" ] || { echo "::error::Secret EXPO_TOKEN is not set"; exit 1; }
+      - run: npm ci
+      - name: Publish to channel production
+        env:
+          MESSAGE: ${{ github.event.inputs.message }}
+        run: npx eas-cli@latest update --channel production --message "$MESSAGE" --non-interactive

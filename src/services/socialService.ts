@@ -166,23 +166,83 @@ export async function sendMessage(friendId: string, kind: MessageKind, body: str
   return m;
 }
 
-/** Входящие сообщения в реальном времени. Возвращает функцию отписки. */
-export function subscribeIncoming(myUserId: string, onMessage: (m: Message) => void): () => void {
+/** Отметить прочитанными все сообщения от друга. */
+export async function markRead(friendId: string): Promise<void> {
+  const { error } = await client().rpc('mark_read', { friend: friendId });
+  if (error) throw error;
+}
+
+/** Непрочитанные по собеседникам. */
+export async function unreadCounts(): Promise<Map<string, number>> {
+  const { data, error } = await client().rpc('unread_counts');
+  if (error) throw error;
+  const out = new Map<string, number>();
+  for (const r of (data ?? []) as { sender?: string; n?: number }[]) {
+    if (typeof r.sender === 'string' && typeof r.n === 'number' && r.n > 0) out.set(r.sender, r.n);
+  }
+  return out;
+}
+
+/** Сколько заявок в друзья ждут моего ответа. */
+export async function incomingRequestCount(): Promise<number> {
+  const me = await myId();
+  const { count, error } = await client()
+    .from('friendships')
+    .select('id', { count: 'exact', head: true })
+    .eq('addressee', me)
+    .eq('status', 'pending');
+  if (error) throw error;
+  return count ?? 0;
+}
+
+export type InboxHandlers = {
+  onMessage: (m: Message) => void;
+  /** Новая заявка мне, или мою заявку приняли. */
+  onFriendship: (kind: 'request' | 'accepted', otherUserId: string) => void;
+  /** Подключение установлено — можно догрузить пропущенное. */
+  onConnected?: () => void;
+};
+
+/** Одна подписка Realtime на всё приложение: входящие сообщения и изменения дружбы. Возвращает функцию отписки. */
+export function subscribeInbox(myUserId: string, h: InboxHandlers): () => void {
   if (!supabase) return () => undefined;
   const c = supabase;
   const channel: RealtimeChannel = c
-    // Свой канал на каждую подписку: список друзей и открытый чат слушают одновременно.
     .channel(`inbox-${myUserId}-${Math.random().toString(36).slice(2)}`)
     .on(
       'postgres_changes',
       { event: 'INSERT', schema: 'public', table: 'messages', filter: `recipient=eq.${myUserId}` },
       (payload) => {
         const m = toMessage(payload.new as Record<string, unknown>);
-        if (m) onMessage(m);
+        if (m) h.onMessage(m);
       },
     )
-    .subscribe();
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'friendships', filter: `addressee=eq.${myUserId}` },
+      (payload) => {
+        const r = payload.new as { requester?: unknown };
+        if (typeof r.requester === 'string') h.onFriendship('request', r.requester);
+      },
+    )
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'friendships', filter: `requester=eq.${myUserId}` },
+      (payload) => {
+        const r = payload.new as { addressee?: unknown; status?: unknown };
+        if (r.status === 'accepted' && typeof r.addressee === 'string') h.onFriendship('accepted', r.addressee);
+      },
+    )
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') h.onConnected?.();
+    });
   return () => {
     c.removeChannel(channel).catch(() => undefined);
   };
+}
+
+/** Имена людей, с которыми есть заявка или дружба (для всплывающих уведомлений). */
+export async function profileName(userId: string): Promise<string | null> {
+  const { data } = await client().from('profiles').select('display_name').eq('id', userId).maybeSingle();
+  return (data?.display_name as string | undefined) ?? null;
 }

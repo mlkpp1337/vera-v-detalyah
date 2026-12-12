@@ -1,45 +1,22 @@
-import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import React from 'react';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NightSky } from '../components/NightSky';
 import { HorizonLine } from '../components/HorizonLine';
 import { Badge } from '../components/Badge';
-import { Toast } from '../components/Toast';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { submitSuggestion } from '../services/suggestionsService';
 import { config } from '../config';
 import { useSettings, useThemedStyles } from '../context/Settings';
 import { radius, type Theme } from '../theme/colors';
 
 export default function AboutScreen() {
   const insets = useSafeAreaInsets();
-  const { t, theme_, lang } = useSettings();
+  const { t, theme_ } = useSettings();
   const s = useThemedStyles(makeStyles);
-  const [text, setText] = useState('');
-  const [sending, setSending] = useState(false);
-  const [toast, setToast] = useState<{ title: string; message: string } | null>(null);
-  const hideToast = useCallback(() => setToast(null), []);
-
-  const send = async () => {
-    if (!text.trim() || sending) return;
-    setSending(true);
-    try {
-      const res = await submitSuggestion(text, lang);
-      setText('');
-      setToast({ title: t('about.sentTitle'), message: res.savedTo === 'cloud' ? t('about.sentCloud') : t('about.sentLocal') });
-    } catch {
-      setToast({ title: t('about.failTitle'), message: t('about.failText') });
-    } finally {
-      setSending(false);
-    }
-  };
-
   const openTikTok = () => {
     if (config.tiktokChannelUrl) Linking.openURL(config.tiktokChannelUrl).catch(() => undefined);
   };
-
-  const disabled = !text.trim() || sending;
 
   return (
     <View style={s.root}>
@@ -61,35 +38,6 @@ export default function AboutScreen() {
             <Text style={s.supportText}>{t('support.text')}</Text>
           </View>
 
-          <View style={s.card}>
-            <Text style={s.cardTitle}>{t('about.suggestTitle')}</Text>
-            <Text style={s.cardSub}>{t('about.suggestSub')}</Text>
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              placeholder={t('about.suggestPlaceholder')}
-              placeholderTextColor={theme_.textMuted}
-              style={s.input}
-              multiline
-              maxLength={1000}
-              textAlignVertical="top"
-            />
-            <Pressable
-              onPress={send}
-              disabled={disabled}
-              style={({ pressed }) => [s.primary, disabled && { opacity: 0.45 }, pressed && { opacity: 0.8 }]}
-            >
-              {sending ? (
-                <ActivityIndicator color={theme_.onAccent} />
-              ) : (
-                <>
-                  <Ionicons name="send" size={16} color={theme_.onAccent} />
-                  <Text style={s.primaryText}>{t('about.send')}</Text>
-                </>
-              )}
-            </Pressable>
-          </View>
-
           <Pressable
             onPress={openTikTok}
             disabled={!config.tiktokChannelUrl}
@@ -101,7 +49,6 @@ export default function AboutScreen() {
           {!config.tiktokChannelUrl && <Text style={s.hint}>{t('about.tiktokSoon')}</Text>}
         </ScrollView>
       </KeyboardAvoidingView>
-      <Toast visible={toast !== null} title={toast?.title ?? ''} message={toast?.message ?? ''} onHide={hideToast} />
     </View>
   );
 }

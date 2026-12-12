@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { skyPalettes, type SkyVariant } from '../theme/colors';
-import { useTheme } from '../context/Settings';
+import { useSettings } from '../context/Settings';
 
 type Props = {
   variant?: SkyVariant;
@@ -74,10 +74,20 @@ function DashedCandle({ x, y, h }: { x: number; y: number; h: number }) {
  * В однотонных темах — просто фон темы.
  */
 export function NightSky({ variant = 'graphite', glowY = 0.38, force = false }: Props) {
-  const theme = useTheme();
+  const { theme_: theme, wallpaper, wallpaperDim } = useSettings();
   const { width, height } = useWindowDimensions();
   const palette = skyPalettes[variant];
   const stars = useMemo(() => makeStars(46, width, height, 7919), [width, height]);
+
+  // Свои обои заменяют фон на всех экранах, кроме заставки.
+  if (wallpaper && !force) {
+    return (
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }]} pointerEvents="none">
+        <Image source={{ uri: wallpaper }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.dark ? '#000000' : '#FFFFFF', opacity: wallpaperDim }]} />
+      </View>
+    );
+  }
 
   if (!theme.showSky && !force) {
     return <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }]} pointerEvents="none" />;

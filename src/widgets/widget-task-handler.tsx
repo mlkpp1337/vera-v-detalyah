@@ -4,14 +4,23 @@ import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { computeStats, sanitizeState } from '../services/streak';
 import type { Lang } from '../i18n/strings';
 import { StreakWidget } from './StreakWidget';
-import { ANDROID_WIDGET_NAME, buildPayload } from './shared';
+import { ANDROID_WIDGET_NAME, buildPayload, VERSES_KEY } from './shared';
+import type { DailyVerse } from './dailyVerse';
 
 // Ключи совпадают с context/Streak.tsx и context/Settings.tsx (здесь без React-контекста — headless JS).
 async function loadPayload() {
-  const [rawStreak, rawSettings] = await Promise.all([
+  const [rawStreak, rawSettings, rawVerses] = await Promise.all([
     AsyncStorage.getItem('streak_v1'),
     AsyncStorage.getItem('settings_v2'),
+    AsyncStorage.getItem(VERSES_KEY),
   ]);
+  let verses: DailyVerse[] = [];
+  try {
+    const v: unknown = rawVerses ? JSON.parse(rawVerses) : [];
+    if (Array.isArray(v)) verses = v.filter((x) => x && typeof x.d === 'string' && typeof x.t === 'string' && typeof x.r === 'string');
+  } catch {
+    verses = [];
+  }
   let lang: Lang = 'ru';
   try {
     const s = rawSettings ? JSON.parse(rawSettings) : null;
@@ -25,7 +34,8 @@ async function loadPayload() {
   } catch {
     state = { days: [] };
   }
-  return buildPayload(computeStats(state, new Date()), lang);
+  const now = new Date();
+  return buildPayload(computeStats(state, now), lang, state.days, verses, now);
 }
 
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {

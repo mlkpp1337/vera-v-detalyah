@@ -2,8 +2,11 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState, type AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { computeStats, markDay, QUALIFY_SECONDS, sanitizeState, type StreakState, type StreakStats } from '../services/streak';
-import { publishStreakToWidgets } from '../widgets/bridge';
-import { useSettings } from './Settings';
+import { publishToWidgets } from '../widgets/bridge';
+import { buildVerseSchedule, type DailyVerse } from '../widgets/dailyVerse';
+import { buildPayload, VERSES_KEY } from '../widgets/shared';
+import { loadBible } from '../bible/store';
+import { DEFAULT_TRANSLATION, useSettings } from './Settings';
 
 export const STREAK_KEY = 'streak_v1';
 const TICK_MS = 5000;
@@ -17,7 +20,8 @@ type StreakValue = {
 const Ctx = createContext<StreakValue | null>(null);
 
 export function StreakProvider({ children }: { children: React.ReactNode }) {
-  const { lang } = useSettings();
+  const { lang, translation } = useSettings();
+  const [verses, setVerses] = useState<DailyVerse[] | null>(null);
   const [state, setState] = useState<StreakState>({ days: [] });
   const [loaded, setLoaded] = useState(false);
   const [sessionSeconds, setSessionSeconds] = useState(0);
@@ -67,11 +71,34 @@ export function StreakProvider({ children }: { children: React.ReactNode }) {
 
   const stats = useMemo(() => computeStats(state, now), [state, now]);
 
+  // Стихи дня для виджета: из текущего перевода, на три недели вперёд. Библию грузим с задержкой, чтобы не тормозить запуск.
+  const todayKey = stats.last7[6].key;
   useEffect(() => {
-    if (loaded) publishStreakToWidgets(stats, lang);
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      loadBible(translation)
+        .catch(() => loadBible(DEFAULT_TRANSLATION[lang]))
+        .then((data) => {
+          if (cancelled) return;
+          const list = buildVerseSchedule(data, new Date());
+          AsyncStorage.setItem(VERSES_KEY, JSON.stringify(list)).catch(() => undefined);
+          setVerses(list);
+        })
+        .catch(() => {
+          if (!cancelled) setVerses([]);
+        });
+    }, 2500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [translation, lang, todayKey]);
+
+  useEffect(() => {
+    if (loaded && verses !== null) publishToWidgets(buildPayload(stats, lang, state.days, verses));
     // Виджет обновляем только при изменении значимых полей.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, stats.current, stats.best, stats.todayDone, stats.last7[6].key, lang]);
+  }, [loaded, stats.current, stats.best, stats.todayDone, todayKey, lang, verses]);
 
   const value = useMemo(() => ({ stats, sessionSeconds }), [stats, sessionSeconds]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

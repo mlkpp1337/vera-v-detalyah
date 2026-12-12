@@ -1,8 +1,11 @@
 import { translate, type Lang } from '../i18n/strings';
 import type { StreakStats } from '../services/streak';
+import { verseFor, type DailyVerse } from './dailyVerse';
 
 export const APP_GROUP = 'group.com.veravdetalyah.app';
 export const ANDROID_WIDGET_NAME = 'Streak';
+/** Расписание стихов дня для Android-виджета (headless JS читает его без React). */
+export const VERSES_KEY = 'widget_verses_v1';
 
 /** Плоские данные для виджетов (iOS читает их из UserDefaults группы приложений). */
 export type WidgetPayload = {
@@ -16,10 +19,21 @@ export type WidgetPayload = {
   title: string;
   label: string;
   appName: string;
+  /** Дни со звездой (YYYY-MM-DD через запятую, последние 400): iOS-виджет сам пересчитывает серию после полуночи. */
+  doneDays: string;
+  /** Подписи Пн..Вс через запятую. */
+  weekLabels: string;
+  verseTitle: string;
+  /** Стих на сегодня (на момент сборки данных). */
+  verseText: string;
+  verseRef: string;
+  /** Стихи на ближайшие дни. */
+  verses: DailyVerse[];
 };
 
-export function buildPayload(stats: StreakStats, lang: Lang): WidgetPayload {
+export function buildPayload(stats: StreakStats, lang: Lang, doneDays: string[], verses: DailyVerse[], now = new Date()): WidgetPayload {
   const week = translate(lang, 'week.short').split(',');
+  const today = verseFor(verses, now);
   return {
     current: stats.current,
     best: stats.best,
@@ -29,5 +43,11 @@ export function buildPayload(stats: StreakStats, lang: Lang): WidgetPayload {
     title: translate(lang, 'profile.streakTitle'),
     label: translate(lang, 'profile.streakBest'),
     appName: translate(lang, 'app.name'),
+    doneDays: doneDays.slice(-400).join(','),
+    weekLabels: week.join(','),
+    verseTitle: translate(lang, 'widget.verseTitle'),
+    verseText: today?.t ?? '',
+    verseRef: today?.r ?? '',
+    verses,
   };
 }

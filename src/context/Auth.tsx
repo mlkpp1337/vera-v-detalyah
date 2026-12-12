@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../services/supabase';
+import { unregisterPush } from '../services/push';
 import { config, isSupabaseConfigured } from '../config';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -130,6 +131,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await unregisterPush().catch(() => undefined);
     if (supabase) await supabase.auth.signOut();
   }, []);
 

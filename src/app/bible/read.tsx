@@ -48,6 +48,11 @@ export default function ReadScreen() {
     router.setParams({ book: String(data.books[nb].nr), chapter: String(nc) });
   };
 
+  // Начало и конец Библии (в этом переводе): там нет кнопок «назад» и «дальше».
+  const bookPos = data && book ? data.books.indexOf(book) : -1;
+  const atStart = bookPos === 0 && chapterNr === 1;
+  const atEnd = !!data && !!book && bookPos === data.books.length - 1 && chapterNr === book.chapters.length;
+
   const toggle = (n: number) => setSelected((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n].sort((a, b) => a - b)));
 
   const selection = () => {
@@ -124,14 +129,22 @@ export default function ReadScreen() {
           </>
         ) : (
           <>
-            <Pressable style={s.navBtn} onPress={() => go(-1)}>
-              <Ionicons name="chevron-back" size={18} color={theme_.text} />
-              <Text style={s.navText}>{t('bible.prev')}</Text>
-            </Pressable>
-            <Pressable style={s.navBtn} onPress={() => go(1)}>
-              <Text style={s.navText}>{t('bible.next')}</Text>
-              <Ionicons name="chevron-forward" size={18} color={theme_.text} />
-            </Pressable>
+            {atStart ? (
+              <View style={{ flex: 1 }} />
+            ) : (
+              <Pressable style={s.navBtn} onPress={() => go(-1)}>
+                <Ionicons name="chevron-back" size={18} color={theme_.text} />
+                <Text style={s.navText}>{t('bible.prev')}</Text>
+              </Pressable>
+            )}
+            {atEnd ? (
+              <View style={{ flex: 1 }} />
+            ) : (
+              <Pressable style={s.navBtn} onPress={() => go(1)}>
+                <Text style={s.navText}>{t('bible.next')}</Text>
+                <Ionicons name="chevron-forward" size={18} color={theme_.text} />
+              </Pressable>
+            )}
           </>
         )}
       </View>

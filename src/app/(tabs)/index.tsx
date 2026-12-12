@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { NightSky } from '../../components/NightSky';
 import { HorizonLine } from '../../components/HorizonLine';
 import { QuestionCard } from '../../components/QuestionCard';
@@ -30,6 +31,17 @@ export default function QuestionsScreen() {
         <Text style={s.h1Accent}>{t('questions.title2')}</Text>
       </Text>
       <HorizonLine faded style={{ marginVertical: 16 }} />
+
+      <Pressable style={({ pressed }) => [s.ask, pressed && { opacity: 0.8 }]} onPress={() => router.push('/ask')}>
+        <View style={s.askIcon}>
+          <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme_.accent} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.askTitle}>{t('questions.askTitle')}</Text>
+          <Text style={s.askSub}>{t('questions.askSub')}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={theme_.accent} />
+      </Pressable>
 
       <View style={s.search}>
         <Ionicons name="search" size={18} color={theme_.textMuted} />
@@ -111,6 +123,27 @@ const makeStyles = (t: Theme) => ({
     height: 50,
   },
   input: { flex: 1, color: t.text, fontSize: 15 },
+  ask: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 12,
+    padding: 14,
+    marginBottom: 14,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: t.accentBorder,
+    backgroundColor: t.cardTranslucent,
+  },
+  askIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: t.accentSoft,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  askTitle: { color: t.text, fontSize: 15, fontWeight: '800' as const },
+  askSub: { color: t.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 2 },
   chips: { marginTop: 14, marginBottom: 18, marginRight: -16 },
   chip: {
     paddingHorizontal: 14,

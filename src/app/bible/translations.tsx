@@ -100,6 +100,7 @@ export default function TranslationsScreen() {
                 <Text style={s.muted}>
                   {item.language}
                   {item.bundled ? ` · ${t('bible.builtIn')}` : ''}
+                  {item.license.startsWith('©') ? ` · ${item.license}` : ''}
                 </Text>
               </View>
               {isInstalled ? (
