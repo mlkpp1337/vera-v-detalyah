@@ -110,6 +110,121 @@ create policy "admin reads suggestions" on public.suggestions for select using (
 drop policy if exists "admin deletes suggestions" on public.suggestions;
 create policy "admin deletes suggestions" on public.suggestions for delete using (public.is_admin());
 
+-- ─── Друзья ────────────────────────────────────────────────────────────────────
+-- Код друга: 8 символов, у каждого свой. Заполняется и для уже существующих профилей.
+alter table public.profiles add column if not exists friend_code text not null
+  default upper(substr(md5(gen_random_uuid()::text), 1, 8));
+create unique index if not exists profiles_friend_code_idx on public.profiles (friend_code);
+
+create table if not exists public.friendships (
+  id bigint generated always as identity primary key,
+  requester uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  addressee uuid not null references auth.users (id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'accepted')),
+  created_at timestamptz not null default now(),
+  check (requester <> addressee)
+);
+-- Одна запись на пару, в какую бы сторону ни была заявка.
+create unique index if not exists friendships_pair_idx
+  on public.friendships (least(requester, addressee), greatest(requester, addressee));
+
+alter table public.friendships enable row level security;
+
+drop policy if exists "see own friendships" on public.friendships;
+create policy "see own friendships" on public.friendships for select
+  using (auth.uid() in (requester, addressee));
+
+drop policy if exists "send friend request" on public.friendships;
+create policy "send friend request" on public.friendships for insert
+  with check (requester = auth.uid() and status = 'pending');
+
+drop policy if exists "accept friend request" on public.friendships;
+create policy "accept friend request" on public.friendships for update
+  using (addressee = auth.uid()) with check (addressee = auth.uid());
+
+drop policy if exists "remove friendship" on public.friendships;
+create policy "remove friendship" on public.friendships for delete
+  using (auth.uid() in (requester, addressee));
+
+create or replace function public.are_friends(a uuid, b uuid)
+returns boolean
+language sql
+stable
+security definer set search_path = public
+as $$
+  select exists (
+    select 1 from public.friendships
+    where status = 'accepted'
+      and least(requester, addressee) = least(a, b)
+      and greatest(requester, addressee) = greatest(a, b)
+  );
+$$;
+
+-- Поиск человека по коду друга или точному email. Список всех пользователей не отдаётся.
+create or replace function public.find_user(q text)
+returns table (id uuid, display_name text, friend_code text)
+language sql
+stable
+security definer set search_path = public
+as $$
+  select p.id, p.display_name, p.friend_code
+  from public.profiles p
+  where auth.uid() is not null
+    and p.id <> auth.uid()
+    and (p.friend_code = upper(trim(q)) or lower(p.email) = lower(trim(q)))
+  limit 1;
+$$;
+
+-- Имя и код видны тем, с кем есть заявка или дружба.
+drop policy if exists "read connected profiles" on public.profiles;
+create policy "read connected profiles" on public.profiles for select using (
+  exists (
+    select 1 from public.friendships f
+    where (f.requester = auth.uid() and f.addressee = profiles.id)
+       or (f.addressee = auth.uid() and f.requester = profiles.id)
+  )
+);
+
+-- ─── Сообщения ─────────────────────────────────────────────────────────────────
+create table if not exists public.messages (
+  id bigint generated always as identity primary key,
+  sender uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  recipient uuid not null references auth.users (id) on delete cascade,
+  kind text not null default 'text' check (kind in ('text', 'verse', 'thought')),
+  body text not null check (char_length(body) between 1 and 4000),
+  ref text check (ref is null or char_length(ref) <= 200),
+  created_at timestamptz not null default now()
+);
+create index if not exists messages_pair_idx
+  on public.messages (least(sender, recipient), greatest(sender, recipient), created_at desc);
+
+alter table public.messages enable row level security;
+
+drop policy if exists "read own messages" on public.messages;
+create policy "read own messages" on public.messages for select
+  using (auth.uid() in (sender, recipient));
+
+drop policy if exists "write to friends" on public.messages;
+create policy "write to friends" on public.messages for insert
+  with check (sender = auth.uid() and public.are_friends(sender, recipient));
+
+drop policy if exists "delete own messages" on public.messages;
+create policy "delete own messages" on public.messages for delete
+  using (sender = auth.uid());
+
+-- Новые сообщения приходят в приложение сразу (Supabase Realtime).
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages'
+     ) then
+    alter publication supabase_realtime add table public.messages;
+  end if;
+end;
+$$;
+
 -- ─── Доступ к таблицам через API ──────────────────────────────────────────────
 -- Нужен, если при создании проекта выключено «Grant API access to new tables automatically».
 -- Что именно можно делать, всё равно решают политики RLS выше.
@@ -118,8 +233,17 @@ grant select on public.questions to anon, authenticated;
 grant insert, update, delete on public.questions to authenticated;
 grant insert on public.suggestions to anon, authenticated;
 grant select, delete on public.suggestions to authenticated;
-grant select, update on public.profiles to authenticated;
+-- Email в профиле никому через API не отдаём: только эти колонки.
+revoke select, update on public.profiles from anon, authenticated;
+grant select (id, display_name, role, friend_code) on public.profiles to authenticated;
+grant update (display_name) on public.profiles to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
+grant select, insert, delete on public.friendships to authenticated;
+grant update (status) on public.friendships to authenticated;
+grant select, insert, delete on public.messages to authenticated;
+grant execute on function public.are_friends(uuid, uuid) to authenticated;
+grant execute on function public.find_user(text) to authenticated;
+grant usage on all sequences in schema public to anon, authenticated;
 
 -- ─── Назначить себя администратором ────────────────────────────────────────────
 -- 1) Зарегистрируйся в приложении. 2) Подставь свой email и выполни:

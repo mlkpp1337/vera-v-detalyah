@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { requestAddWidget } from '../../widgets/bridge';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,6 +26,17 @@ export default function ProfileScreen() {
 
   const shareStreak = () => {
     Share.share({ message: t('profile.shareText', { n: stats.current, b: stats.best }) }).catch(() => undefined);
+  };
+
+  const addWidget = async () => {
+    const result = await requestAddWidget();
+    if (result === 'pinned') Alert.alert(t('profile.addWidget'), t('profile.widgetConfirm'));
+    else if (result === 'expo-go') Alert.alert(t('profile.addWidget'), t('profile.widgetExpoGo'));
+    else
+      Alert.alert(
+        t('profile.addWidget'),
+        Platform.OS === 'ios' ? t('profile.widgetIosSteps') : t('profile.widgetAndroidSteps'),
+      );
   };
 
   return (
@@ -60,7 +72,6 @@ export default function ProfileScreen() {
 
         <View style={[s.card, s.streakCard]}>
           <View style={s.streakTop}>
-            <Ionicons name="star" size={34} color={theme_.accent} />
             <Text style={s.streakNum}>{stats.current}</Text>
             <Text style={s.streakLabel}>{t('profile.streakTitle')}</Text>
           </View>
@@ -112,7 +123,9 @@ export default function ProfileScreen() {
                 <View style={[s.swatch, { backgroundColor: themes[n].background, borderColor: themes[n].accent }]}>
                   {n === 'sky' && <Ionicons name="star" size={12} color="#F5A623" />}
                 </View>
-                <Text style={[s.segText, theme === n && s.segTextActive]}>{t(`theme.${n}`)}</Text>
+                <Text style={[s.segText, s.themeText, theme === n && s.segTextActive]} numberOfLines={2}>
+                  {t(`theme.${n}`)}
+                </Text>
               </Pressable>
             ))}
           </View>
@@ -133,9 +146,15 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
 
-        <View style={[s.card, { flexDirection: 'row', gap: 10, alignItems: 'center' }]}>
-          <Ionicons name="apps-outline" size={20} color={theme_.accent} />
-          <Text style={[s.small, { flex: 1 }]}>{t('profile.widgetHint')}</Text>
+        <View style={s.card}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+            <Ionicons name="apps-outline" size={20} color={theme_.accent} />
+            <Text style={[s.small, { flex: 1 }]}>{t('profile.widgetHint')}</Text>
+          </View>
+          <Pressable style={s.primaryBtn} onPress={addWidget}>
+            <Ionicons name="add-circle-outline" size={18} color={theme_.onAccent} />
+            <Text style={s.primaryText}>{t('profile.addWidget')}</Text>
+          </Pressable>
         </View>
 
         <Text style={s.footer}>{t('support.short')}</Text>
@@ -218,12 +237,17 @@ const makeStyles = (t: Theme) => ({
   segActive: { borderColor: t.accent, backgroundColor: t.accentSoft },
   segText: { color: t.textSecondary, fontSize: 13, fontWeight: '600' as const },
   segTextActive: { color: t.accent },
-  themes: { flexDirection: 'row' as const, gap: 8 },
+  // Сетка 2×2: в ряд по четыре длинные названия («Звёздное небо», «Жұлдызды аспан») рвались посреди слова.
+  themes: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 },
+  themeText: { flex: 1 },
   themeItem: {
-    flex: 1,
+    flexBasis: '47%' as const,
+    flexGrow: 1,
+    flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 6,
+    gap: 10,
     paddingVertical: 10,
+    paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: t.cardBorder,

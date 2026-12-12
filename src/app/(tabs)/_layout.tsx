@@ -24,13 +24,14 @@ export default function TabsLayout() {
         tabBarActiveTintColor: theme_.accent,
         tabBarInactiveTintColor: theme_.textMuted,
         tabBarStyle: { backgroundColor: theme_.tabBar, borderTopColor: theme_.tabBorder, borderTopWidth: 1 },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
         sceneStyle: { backgroundColor: theme_.background },
       }}
     >
       <Tabs.Screen name="index" options={{ title: t('tab.questions'), tabBarIcon: icon('help-circle', 'help-circle-outline') }} />
       <Tabs.Screen name="bible" options={{ title: t('tab.bible'), tabBarIcon: icon('book', 'book-outline') }} />
       <Tabs.Screen name="saved" options={{ title: t('tab.saved'), tabBarIcon: icon('bookmark', 'bookmark-outline') }} />
+      <Tabs.Screen name="friends" options={{ title: t('tab.friends'), tabBarIcon: icon('people', 'people-outline') }} />
       <Tabs.Screen name="profile" options={{ title: t('tab.profile'), tabBarIcon: icon('person-circle', 'person-circle-outline') }} />
       <Tabs.Screen
         name="admin"

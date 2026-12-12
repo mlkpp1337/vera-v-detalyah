@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../services/supabase';
+import { config, isSupabaseConfigured } from '../config';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -10,6 +11,8 @@ export type Profile = { id: string; email: string | null; displayName: string | 
 
 type AuthValue = {
   available: boolean;
+  /** false — Google в Supabase точно выключен; кнопку не показываем. */
+  googleEnabled: boolean;
   session: Session | null;
   profile: Profile | null;
   isAdmin: boolean;
@@ -25,6 +28,22 @@ const Ctx = createContext<AuthValue | null>(null);
 
 /** Адрес возврата после входа через Google. Его нужно добавить в Supabase → Authentication → URL Configuration. */
 export const authRedirectUrl = Linking.createURL('auth-callback');
+
+export const GOOGLE_DISABLED = 'google-disabled';
+
+/** Включён ли провайдер Google в Supabase (GET /auth/v1/settings → external.google). null — узнать не удалось. */
+async function fetchGoogleEnabled(): Promise<boolean | null> {
+  if (!isSupabaseConfigured) return false;
+  try {
+    const res = await fetch(`${config.supabaseUrl}/auth/v1/settings`, { headers: { apikey: config.supabaseAnonKey } });
+    if (!res.ok) return null;
+    const json: unknown = await res.json();
+    const external = (json as { external?: Record<string, unknown> } | null)?.external;
+    return typeof external?.google === 'boolean' ? external.google : null;
+  } catch {
+    return null;
+  }
+}
 
 async function loadProfile(session: Session | null): Promise<Profile | null> {
   if (!supabase || !session) return null;
@@ -45,6 +64,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(!!supabase);
+  const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    fetchGoogleEnabled().then(setGoogleEnabled);
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -85,6 +109,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithGoogle = useCallback(async () => {
     if (!supabase) throw new Error('not configured');
+    // Перепроверяем: провайдер могли включить после запуска приложения.
+    const enabled = await fetchGoogleEnabled();
+    if (enabled !== null) setGoogleEnabled(enabled);
+    if (enabled === false) throw new Error(GOOGLE_DISABLED);
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: authRedirectUrl, skipBrowserRedirect: true },
@@ -108,6 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AuthValue>(
     () => ({
       available: !!supabase,
+      googleEnabled: googleEnabled !== false,
       session,
       profile,
       isAdmin: profile?.role === 'admin',
@@ -117,7 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signOut,
     }),
-    [session, profile, loading, signIn, signUp, signInWithGoogle, signOut],
+    [googleEnabled, session, profile, loading, signIn, signUp, signInWithGoogle, signOut],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

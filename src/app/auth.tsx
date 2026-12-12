@@ -4,14 +4,14 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { NightSky } from '../components/NightSky';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { useAuth } from '../context/Auth';
+import { GOOGLE_DISABLED, useAuth } from '../context/Auth';
 import { useSettings, useThemedStyles } from '../context/Settings';
 import { radius, type Theme } from '../theme/colors';
 
 export default function AuthScreen() {
   const { t, theme_ } = useSettings();
   const s = useThemedStyles(makeStyles);
-  const { available, signIn, signUp, signInWithGoogle } = useAuth();
+  const { available, googleEnabled, signIn, signUp, signInWithGoogle } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,7 +51,8 @@ export default function AuthScreen() {
       await signInWithGoogle();
       done();
     } catch (e) {
-      setMessage({ text: e instanceof Error ? e.message : t('common.error'), error: true });
+      const text = e instanceof Error ? (e.message === GOOGLE_DISABLED ? t('auth.googleDisabled') : e.message) : t('common.error');
+      setMessage({ text, error: true });
     } finally {
       setBusy(false);
     }
@@ -67,16 +68,20 @@ export default function AuthScreen() {
             <Text style={s.info}>{t('auth.notConfigured')}</Text>
           ) : (
             <View style={s.card}>
-              <Pressable style={s.google} onPress={google} disabled={busy}>
-                <Ionicons name="logo-google" size={18} color={theme_.text} />
-                <Text style={s.googleText}>{t('auth.google')}</Text>
-              </Pressable>
+              {googleEnabled && (
+                <>
+                  <Pressable style={s.google} onPress={google} disabled={busy}>
+                    <Ionicons name="logo-google" size={18} color={theme_.text} />
+                    <Text style={s.googleText}>{t('auth.google')}</Text>
+                  </Pressable>
 
-              <View style={s.orRow}>
-                <View style={s.orLine} />
-                <Text style={s.orText}>{t('auth.or')}</Text>
-                <View style={s.orLine} />
-              </View>
+                  <View style={s.orRow}>
+                    <View style={s.orLine} />
+                    <Text style={s.orText}>{t('auth.or')}</Text>
+                    <View style={s.orLine} />
+                  </View>
+                </>
+              )}
 
               {mode === 'register' && (
                 <TextInput

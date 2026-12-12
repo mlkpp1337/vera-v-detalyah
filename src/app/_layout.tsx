@@ -42,6 +42,8 @@ function AppShell() {
         <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
         <Stack.Screen name="auth-callback" />
         <Stack.Screen name="admin/editor" />
+        <Stack.Screen name="chat/[id]" />
+        <Stack.Screen name="share-friend" options={{ presentation: 'modal' }} />
       </Stack>
       {ready && !introDone && <IntroSplash onFinish={finishIntro} />}
     </View>

@@ -50,13 +50,23 @@ export default function ReadScreen() {
 
   const toggle = (n: number) => setSelected((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n].sort((a, b) => a - b)));
 
-  const shareSelected = () => {
-    if (!book || !data || selected.length === 0) return;
+  const selection = () => {
+    if (!book || !data || selected.length === 0) return null;
     const text = verses.filter(([n]) => selected.includes(n)).map(([, v]) => v).join(' ');
     const first = selected[0];
     const last = selected[selected.length - 1];
     const range = first === last ? `${first}` : selected.length === last - first + 1 ? `${first}–${last}` : selected.join(', ');
-    Share.share({ message: `«${text}»\n— ${book.name} ${chapterNr}:${range} (${data.name})\n\n${t('app.name')}` }).catch(() => undefined);
+    return { text, ref: `${book.name} ${chapterNr}:${range} (${data.name})` };
+  };
+
+  const shareSelected = () => {
+    const sel = selection();
+    if (sel) Share.share({ message: `«${sel.text}»\n— ${sel.ref}\n\n${t('app.name')}` }).catch(() => undefined);
+  };
+
+  const sendToFriend = () => {
+    const sel = selection();
+    if (sel) router.push({ pathname: '/share-friend', params: { body: sel.text, ref: sel.ref } });
   };
 
   return (
@@ -100,12 +110,18 @@ export default function ReadScreen() {
 
       <View style={[s.bar, { paddingBottom: insets.bottom + 10 }]}>
         {selected.length > 0 ? (
-          <Pressable style={[s.navBtn, s.shareBtn]} onPress={shareSelected}>
-            <Ionicons name="share-outline" size={18} color={theme_.onAccent} />
-            <Text style={[s.navText, { color: theme_.onAccent }]}>
-              {t('bible.shareVerse')} ({selected.length})
-            </Text>
-          </Pressable>
+          <>
+            <Pressable style={[s.navBtn, s.shareBtn, { flex: 1.6 }]} onPress={shareSelected}>
+              <Ionicons name="share-outline" size={18} color={theme_.onAccent} />
+              <Text style={[s.navText, { color: theme_.onAccent }]} numberOfLines={1}>
+                {t('bible.shareVerse')} ({selected.length})
+              </Text>
+            </Pressable>
+            <Pressable style={s.navBtn} onPress={sendToFriend}>
+              <Ionicons name="people-outline" size={18} color={theme_.text} />
+              <Text style={s.navText}>{t('bible.toFriend')}</Text>
+            </Pressable>
+          </>
         ) : (
           <>
             <Pressable style={s.navBtn} onPress={() => go(-1)}>

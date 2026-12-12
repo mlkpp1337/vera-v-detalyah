@@ -8,6 +8,23 @@ import { ANDROID_WIDGET_NAME, APP_GROUP, buildPayload } from './shared';
 // В Expo Go нативных модулей виджетов нет — там просто ничего не делаем.
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
+/**
+ * Android: открывает системное окно «Добавить виджет на главный экран».
+ * 'pinned' — лаунчер принял запрос; 'manual' — нужно добавить руками (iOS не даёт API, старый лаунчер); 'expo-go' — виджетов нет.
+ */
+export async function requestAddWidget(): Promise<'pinned' | 'manual' | 'expo-go'> {
+  if (isExpoGo) return 'expo-go';
+  if (Platform.OS !== 'android') return 'manual';
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { requestPinWidget } = require('react-native-android-widget');
+    return (await requestPinWidget({ widgetName: ANDROID_WIDGET_NAME })) ? 'pinned' : 'manual';
+  } catch (e) {
+    console.warn('[widgets] pin failed', e);
+    return 'manual';
+  }
+}
+
 export function publishStreakToWidgets(stats: StreakStats, lang: Lang): void {
   if (isExpoGo) return;
   const payload = buildPayload(stats, lang);
