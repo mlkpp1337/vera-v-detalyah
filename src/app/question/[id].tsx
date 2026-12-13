@@ -1,5 +1,6 @@
 import React from 'react';
-import { Linking, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Share, View } from 'react-native';
+import { Text } from '../../components/Text';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';

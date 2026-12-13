@@ -2,6 +2,20 @@ import React from 'react';
 import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { ANDROID_WIDGET_NAME, APP_GROUP, type WidgetPayload } from './shared';
+import { WidgetBridge, type WidgetLink } from '../../modules/widget-bridge';
+
+let lastIosLink: WidgetLink | null = null;
+const linkListeners = new Set<(l: WidgetLink) => void>();
+
+/** Итог последней записи для iOS-виджета: какие группы есть в подписи и куда данные реально дошли. null — ещё не писали. */
+export function getIosWidgetLink(): WidgetLink | null {
+  return lastIosLink;
+}
+
+export function onIosWidgetLink(cb: (l: WidgetLink) => void): () => void {
+  linkListeners.add(cb);
+  return () => linkListeners.delete(cb);
+}
 
 // В Expo Go нативных модулей виджетов нет — там просто ничего не делаем.
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
@@ -69,6 +83,11 @@ export function publishToWidgets(payload: WidgetPayload): void {
         widgetName: ANDROID_WIDGET_NAME,
         renderWidget: () => React.createElement(StreakWidget, { data: payload }),
       }).catch(() => undefined);
+    } else if (Platform.OS === 'ios' && WidgetBridge) {
+      // Свой модуль: сам находит группу, которую выдал Sideloadly, и проверяет, что её контейнер доступен.
+      const link = WidgetBridge.publish(JSON.stringify(payload), APP_GROUP);
+      lastIosLink = link;
+      for (const cb of linkListeners) cb(link);
     } else if (Platform.OS === 'ios') {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { ExtensionStorage } = require('@bacons/apple-targets');

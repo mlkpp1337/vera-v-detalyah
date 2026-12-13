@@ -10,6 +10,7 @@ import { SettingsProvider, useSettings } from '../context/Settings';
 import { StreakProvider } from '../context/Streak';
 import { IntroSplash } from '../components/IntroSplash';
 import { InAppBanner } from '../components/InAppBanner';
+import { StatusBarScrim } from '../components/StatusBarScrim';
 import { PushManager } from '../components/PushManager';
 import { InboxProvider } from '../context/Inbox';
 
@@ -49,6 +50,7 @@ function AppShell() {
         <Stack.Screen name="chat/[id]" />
         <Stack.Screen name="share-friend" options={{ presentation: 'modal' }} />
       </Stack>
+      {introDone && <StatusBarScrim />}
       {introDone && <InAppBanner />}
       {introDone && <PushManager />}
       {ready && !introDone && <IntroSplash onFinish={finishIntro} />}

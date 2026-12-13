@@ -43,17 +43,46 @@ struct StreakPayload: Decodable {
     var verseText: String?
     var verseRef: String?
     var verses: [DailyVerse]?
+    var lang: String?
+    var inRow: String?
+    var bestText: String?
 
     static let placeholder = StreakPayload(
         current: 0, best: 0, todayDone: 0, last7: "0000000",
         days: "Пн,Вт,Ср,Чт,Пт,Сб,Вс", title: "Дней подряд", label: "Лучшая серия", appName: "Вера в деталях",
-        doneDays: nil, weekLabels: nil, verseTitle: "Стих дня", verseText: nil, verseRef: nil, verses: nil
+        doneDays: nil, weekLabels: nil, verseTitle: "Стих дня", verseText: nil, verseRef: nil, verses: nil,
+        lang: nil, inRow: nil, bestText: nil
     )
+
+    /// Без данных из приложения подписи берутся по языку телефона.
+    static func fallback() -> StreakPayload {
+        var p = placeholder
+        let lang = deviceLang()
+        p.lang = lang
+        switch lang {
+        case "en":
+            p.days = "Mo,Tu,We,Th,Fr,Sa,Su"; p.title = "Day streak"; p.label = "Best streak"; p.appName = "Faith in Detail"
+            p.verseTitle = "Verse of the day"; p.inRow = "in a row"
+        case "kk":
+            p.days = "Дс,Сс,Ср,Бс,Жм,Сб,Жс"; p.title = "Қатарынан күндер"; p.label = "Ең үздік серия"; p.appName = "Сенім егжей-тегжейімен"
+            p.verseTitle = "Күн аяты"; p.inRow = "қатарынан"
+        default:
+            p.inRow = "подряд"
+        }
+        p.weekLabels = p.days
+        return p
+    }
 
     static func load() -> StreakPayload {
         var groups = provisionedAppGroups()
         if !groups.contains(defaultAppGroup) { groups.append(defaultAppGroup) }
         for group in groups {
+            // Сначала файл в общем контейнере (его пишет modules/widget-bridge), потом UserDefaults группы.
+            if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group),
+               let data = try? Data(contentsOf: dir.appendingPathComponent("widget-streak.json")),
+               let payload = try? JSONDecoder().decode(StreakPayload.self, from: data) {
+                return payload
+            }
             if let defaults = UserDefaults(suiteName: group),
                let json = defaults.string(forKey: "streak"),
                let data = json.data(using: .utf8),
@@ -61,8 +90,33 @@ struct StreakPayload: Decodable {
                 return payload
             }
         }
-        return .placeholder
+        return fallback()
     }
+}
+
+private func deviceLang() -> String {
+    let code = String((Locale.preferredLanguages.first ?? "ru").prefix(2))
+    return code == "en" || code == "kk" ? code : "ru"
+}
+
+/// «1 день, 2 дня, 5 дней» — та же логика, что dayWord в src/i18n/plural.ts.
+func dayWord(_ lang: String, _ n: Int) -> String {
+    let a = abs(n)
+    if lang == "en" { return a == 1 ? "day" : "days" }
+    if lang == "kk" { return "күн" }
+    let d10 = a % 10, d100 = a % 100
+    if d10 == 1 && d100 != 11 { return "день" }
+    if d10 >= 2 && d10 <= 4 && (d100 < 12 || d100 > 14) { return "дня" }
+    return "дней"
+}
+
+/// Номер дня как в dailyVerse.ts: Date.UTC(год, месяц, число) / сутки, по местной дате.
+private func dayIndex(_ d: Date) -> Int {
+    let c = Calendar.current.dateComponents([.year, .month, .day], from: d)
+    var utc = Calendar(identifier: .gregorian)
+    utc.timeZone = TimeZone(identifier: "UTC") ?? .current
+    let midnight = utc.date(from: DateComponents(year: c.year, month: c.month, day: c.day)) ?? d
+    return Int(floor(midnight.timeIntervalSince1970 / 86400))
 }
 
 private func dayKey(_ d: Date) -> String {
@@ -108,9 +162,13 @@ struct WidgetView {
         if let v = p.verses?.first(where: { $0.d == dayKey(date) }) {
             verseText = v.t
             verseRef = v.r
-        } else if p.verses == nil || p.verses?.isEmpty == true {
-            verseText = p.verseText?.isEmpty == false ? p.verseText : nil
-            verseRef = p.verseRef
+        } else if !builtinVerses.isEmpty {
+            // Приложение не передало стих на эту дату — берём встроенный, чтобы стих дня был всегда.
+            let count = builtinVerses.count
+            let b = builtinVerses[((dayIndex(date) % count) + count) % count]
+            let en = (p.lang ?? deviceLang()) == "en"
+            verseText = en ? b.enText : b.ruText
+            verseRef = en ? b.enRef : b.ruRef
         } else {
             verseText = nil
             verseRef = nil
@@ -158,20 +216,27 @@ struct StreakWidgetView: View {
     var body: some View {
         let p = entry.payload
         let v = WidgetView(payload: p, date: entry.date)
-        VStack(alignment: .leading, spacing: 6) {
-            Text(p.appName)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(soft)
-                .lineLimit(1)
+        let small = family == .systemSmall
+        let lang = p.lang ?? deviceLang()
+        let streakLabel = p.inRow.map { "\(dayWord(lang, v.current)) \($0)" } ?? p.title
+        VStack(alignment: .leading, spacing: small ? 4 : 6) {
+            if !small {
+                Text(p.appName)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(soft)
+                    .lineLimit(1)
+            }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "star.fill").foregroundColor(gold).font(.system(size: 22))
+                Image(systemName: "star.fill").foregroundColor(gold).font(.system(size: small ? 18 : 22))
                 Text("\(v.current)")
-                    .font(.system(size: 30, weight: .heavy))
+                    .font(.system(size: small ? 24 : 30, weight: .heavy))
                     .foregroundColor(.white)
-                Text(p.title)
+                    .lineLimit(1)
+                Text(streakLabel)
                     .font(.system(size: 11))
                     .foregroundColor(soft)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { i in
@@ -186,22 +251,25 @@ struct StreakWidgetView: View {
                     .frame(maxWidth: .infinity)
                 }
             }
-            if family != .systemSmall, let text = v.verseText {
-                Spacer(minLength: 2)
-                Text((p.verseTitle ?? "").uppercased())
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundColor(gold)
+            if let text = v.verseText {
+                if !small {
+                    Spacer(minLength: 2)
+                    Text((p.verseTitle ?? "").uppercased())
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(gold)
+                }
                 Text("«\(text)»")
-                    .font(.system(size: family == .systemLarge ? 15 : 12))
+                    .font(.system(size: family == .systemLarge ? 15 : (small ? 10 : 12)))
                     .foregroundColor(.white)
                     .lineLimit(family == .systemLarge ? 10 : 3)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(0.8)
                 if let ref = v.verseRef {
                     Text(ref)
-                        .font(.system(size: 10))
+                        .font(.system(size: small ? 8 : 10))
                         .foregroundColor(soft)
                         .lineLimit(1)
                 }
+                if small { Spacer(minLength: 0) }
             } else {
                 Spacer(minLength: 0)
             }

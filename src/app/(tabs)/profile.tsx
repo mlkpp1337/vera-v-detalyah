@@ -1,7 +1,8 @@
-import React from 'react';
-import { Alert, Image, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Alert, Image, Platform, Pressable, ScrollView, Share, View } from 'react-native';
+import { Text } from '../../components/Text';
 import { pickWallpaper, removeWallpaper } from '../../services/wallpaper';
-import { requestAddWidget } from '../../widgets/bridge';
+import { getIosWidgetLink, onIosWidgetLink, requestAddWidget } from '../../widgets/bridge';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { router } from 'expo-router';
@@ -15,6 +16,7 @@ import { useStreak } from '../../context/Streak';
 import { installedTranslations } from '../../bible/store';
 import { QUALIFY_SECONDS } from '../../services/streak';
 import { LANGS } from '../../i18n/strings';
+import { dayWord, daysCount } from '../../i18n/plural';
 import { radius, THEME_NAMES, themes, type Theme } from '../../theme/colors';
 
 export default function ProfileScreen() {
@@ -26,10 +28,12 @@ export default function ProfileScreen() {
   const { stats, sessionSeconds } = useStreak();
   const week = t('week.short').split(',');
   const translationName = installedTranslations().find((x) => x.id === translation)?.name ?? translation;
+  const [widgetLink, setWidgetLink] = useState(getIosWidgetLink);
+  useEffect(() => onIosWidgetLink(setWidgetLink), []);
   const minutesLeft = Math.max(1, Math.ceil((QUALIFY_SECONDS - sessionSeconds) / 60));
 
   const shareStreak = () => {
-    Share.share({ message: t('profile.shareText', { n: stats.current, b: stats.best }) }).catch(() => undefined);
+    Share.share({ message: t('profile.shareText', { n: daysCount(lang, stats.current), b: daysCount(lang, stats.best) }) }).catch(() => undefined);
   };
 
   const chooseWallpaper = async () => {
@@ -92,7 +96,7 @@ export default function ProfileScreen() {
         <View style={[s.card, s.streakCard]}>
           <View style={s.streakTop}>
             <Text style={s.streakNum}>{stats.current}</Text>
-            <Text style={s.streakLabel}>{t('profile.streakTitle')}</Text>
+            <Text style={s.streakLabel}>{`${dayWord(lang, stats.current)} ${t('streak.inRow')}`}</Text>
           </View>
           <View style={s.week}>
             {stats.last7.map((d) => (
@@ -105,11 +109,11 @@ export default function ProfileScreen() {
           <HorizonLine faded color={theme_.accent} style={{ marginVertical: 12 }} />
           <View style={s.statsRow}>
             <View style={s.stat}>
-              <Text style={s.statNum}>{stats.best}</Text>
+              <Text style={s.statNum} numberOfLines={1} adjustsFontSizeToFit>{daysCount(lang, stats.best)}</Text>
               <Text style={s.small}>{t('profile.streakBest')}</Text>
             </View>
             <View style={s.stat}>
-              <Text style={s.statNum}>{stats.total}</Text>
+              <Text style={s.statNum} numberOfLines={1} adjustsFontSizeToFit>{daysCount(lang, stats.total)}</Text>
               <Text style={s.small}>{t('profile.streakTotal')}</Text>
             </View>
           </View>
@@ -130,7 +134,7 @@ export default function ProfileScreen() {
           <View style={s.segment}>
             {LANGS.map((l) => (
               <Pressable key={l.id} onPress={() => setLang(l.id)} style={[s.segItem, lang === l.id && s.segActive]}>
-                <Text style={[s.segText, lang === l.id && s.segTextActive]}>{l.label}</Text>
+                <Text style={[s.segText, lang === l.id && s.segTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{l.label}</Text>
               </Pressable>
             ))}
           </View>
@@ -180,7 +184,7 @@ export default function ProfileScreen() {
                   const active = Math.abs(wallpaperDim - v) < 0.01;
                   return (
                     <Pressable key={v} onPress={() => setWallpaperDim(v)} style={[s.segItem, active && s.segActive]}>
-                      <Text style={[s.segText, active && s.segTextActive]}>{Math.round(v * 100)}%</Text>
+                      <Text style={[s.segText, active && s.segTextActive]} numberOfLines={1} adjustsFontSizeToFit>{Math.round(v * 100)}%</Text>
                     </Pressable>
                   );
                 })}
@@ -213,6 +217,13 @@ export default function ProfileScreen() {
             <Ionicons name="add-circle-outline" size={18} color={theme_.onAccent} />
             <Text style={s.primaryText}>{t('profile.addWidget')}</Text>
           </Pressable>
+          {Platform.OS === 'ios' && widgetLink ? (
+            <Text style={s.hint} selectable>
+              {widgetLink.shared.length > 0 ? t('profile.widgetLinkOk') : t('profile.widgetLinkNone')}
+              {'\n'}
+              {(widgetLink.groups.length ? widgetLink.groups : ['—']).join(', ')}
+            </Text>
+          ) : null}
         </View>
 
         <Text style={s.footer}>{t('support.short')}</Text>

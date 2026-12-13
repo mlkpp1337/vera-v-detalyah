@@ -56,11 +56,11 @@
             {
               "name": "Streak",
               "label": "Вера в деталях — серия",
-              "description": "Дни подряд со звёздами",
+              "description": "Дни подряд со звёздами и стих дня",
               "minWidth": "180dp",
-              "minHeight": "180dp",
+              "minHeight": "110dp",
               "targetCellWidth": 4,
-              "targetCellHeight": 3,
+              "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000
             }

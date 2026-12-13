@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, View } from 'react-native';
+import { Text, TextInput } from '../../components/Text';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -155,7 +156,7 @@ export default function FriendsScreen() {
         <View style={s.card}>
           <Text style={s.label}>{t('friends.myCode')}</Text>
           <View style={s.codeRow}>
-            <Text style={s.code} selectable>
+            <Text style={s.code} selectable numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
               {code ?? '········'}
             </Text>
             <Pressable
@@ -164,7 +165,7 @@ export default function FriendsScreen() {
               onPress={() => code && Share.share({ message: t('friends.shareText', { code }) }).catch(() => undefined)}
             >
               <Ionicons name="share-social-outline" size={16} color={theme_.text} />
-              <Text style={s.smallBtnText}>{t('friends.shareCode')}</Text>
+              <Text style={s.smallBtnText} numberOfLines={1}>{t('friends.shareCode')}</Text>
             </Pressable>
           </View>
 
@@ -190,7 +191,7 @@ export default function FriendsScreen() {
               <Avatar s={s} color={theme_.accent} />
               <View style={{ flex: 1 }}>
                 <Text style={s.name}>{found.name || t('friends.unnamed')}</Text>
-                <Text style={s.small}>{found.friendCode}</Text>
+                <Text style={s.small} numberOfLines={1}>{found.friendCode}</Text>
               </View>
               <Pressable style={s.primarySmall} onPress={() => add(found)}>
                 <Text style={s.primaryText}>{t('friends.add')}</Text>
@@ -306,8 +307,8 @@ const makeStyles = (t: Theme) => ({
     marginBottom: 10,
   },
   label: { color: t.textSecondary, fontSize: 13, fontWeight: '700' as const, marginBottom: 6 },
-  codeRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 },
-  code: { flex: 1, color: t.accent, fontSize: 24, fontWeight: '900' as const, letterSpacing: 3 },
+  codeRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'center' as const, gap: 10 },
+  code: { flexGrow: 1, flexShrink: 1, minWidth: 150, color: t.accent, fontSize: 24, fontWeight: '900' as const, letterSpacing: 3 },
   smallBtn: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

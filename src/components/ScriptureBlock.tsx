@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Text, View } from 'react-native';
+import { Animated, View } from 'react-native';
+import { Text } from './Text';
 import { useThemedStyles } from '../context/Settings';
 import { radius, type Theme } from '../theme/colors';
 import type { Scripture } from '../types';

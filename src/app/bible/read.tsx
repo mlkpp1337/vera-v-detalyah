@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, Share, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, Share, View } from 'react-native';
+import { Text } from '../../components/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,22 +8,26 @@ import { NightSky } from '../../components/NightSky';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { useSettings, useThemedStyles } from '../../context/Settings';
 import { useBible } from '../../bible/useBible';
+import { getBookContext } from '../../bible/context';
+import { BibleContextSheet } from '../../components/BibleContextSheet';
 import { radius, type Theme } from '../../theme/colors';
 
 export default function ReadScreen() {
   const params = useLocalSearchParams<{ book: string; chapter: string }>();
   const insets = useSafeAreaInsets();
-  const { t, theme_, setLastRead, translation } = useSettings();
+  const { t, theme_, setLastRead, translation, lang } = useSettings();
   const s = useThemedStyles(makeStyles);
   const { data } = useBible();
   const listRef = useRef<FlatList>(null);
   const [selected, setSelected] = useState<number[]>([]);
+  const [ctxOpen, setCtxOpen] = useState(false);
 
   const bookIndex = data ? data.books.findIndex((b) => b.nr === Number(params.book)) : -1;
   // Если в выбранном переводе нет этой книги (например, неканонической) — открываем первую.
   const book = data ? data.books[bookIndex >= 0 ? bookIndex : 0] : undefined;
   const chapterNr = book ? Math.min(Math.max(1, Number(params.chapter) || 1), book.chapters.length) : 1;
   const verses = useMemo(() => book?.chapters[chapterNr - 1] ?? [], [book, chapterNr]);
+  const hasContext = !!book && !!getBookContext(lang, book.nr);
 
   useEffect(() => {
     setSelected([]);
@@ -97,6 +102,14 @@ export default function ReadScreen() {
             <View style={s.head}>
               <Text style={s.chapterLabel}>{t('bible.chapter').toUpperCase()}</Text>
               <Text style={s.chapterNum}>{chapterNr}</Text>
+              {hasContext ? (
+                <Pressable style={s.ctxChip} onPress={() => setCtxOpen(true)} hitSlop={6}>
+                  <Ionicons name="information-circle-outline" size={16} color={theme_.accent} />
+                  <Text style={s.ctxChipText} numberOfLines={1}>
+                    {t('bible.context')}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           }
           renderItem={({ item: [n, text] }) => {
@@ -113,6 +126,16 @@ export default function ReadScreen() {
         />
       )}
 
+      {book ? (
+        <BibleContextSheet
+          visible={ctxOpen}
+          onClose={() => setCtxOpen(false)}
+          bookNr={book.nr}
+          bookName={book.name}
+          chapter={chapterNr}
+        />
+      ) : null}
+
       <View style={[s.bar, { paddingBottom: insets.bottom + 10 }]}>
         {selected.length > 0 ? (
           <>
@@ -124,8 +147,15 @@ export default function ReadScreen() {
             </Pressable>
             <Pressable style={s.navBtn} onPress={sendToFriend}>
               <Ionicons name="people-outline" size={18} color={theme_.text} />
-              <Text style={s.navText}>{t('bible.toFriend')}</Text>
+              <Text style={s.navText} numberOfLines={1}>
+                {t('bible.toFriend')}
+              </Text>
             </Pressable>
+            {hasContext ? (
+              <Pressable style={s.iconBtn} onPress={() => setCtxOpen(true)} accessibilityLabel={t('bible.context')}>
+                <Ionicons name="information-circle-outline" size={22} color={theme_.accent} />
+              </Pressable>
+            ) : null}
           </>
         ) : (
           <>
@@ -134,14 +164,14 @@ export default function ReadScreen() {
             ) : (
               <Pressable style={s.navBtn} onPress={() => go(-1)}>
                 <Ionicons name="chevron-back" size={18} color={theme_.text} />
-                <Text style={s.navText}>{t('bible.prev')}</Text>
+                <Text style={s.navText} numberOfLines={1}>{t('bible.prev')}</Text>
               </Pressable>
             )}
             {atEnd ? (
               <View style={{ flex: 1 }} />
             ) : (
               <Pressable style={s.navBtn} onPress={() => go(1)}>
-                <Text style={s.navText}>{t('bible.next')}</Text>
+                <Text style={s.navText} numberOfLines={1}>{t('bible.next')}</Text>
                 <Ionicons name="chevron-forward" size={18} color={theme_.text} />
               </Pressable>
             )}
@@ -187,5 +217,28 @@ const makeStyles = (t: Theme) => ({
     gap: 6,
   },
   shareBtn: { backgroundColor: t.accent, borderColor: t.accent },
+  iconBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: t.accentBorder,
+    backgroundColor: t.card,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  ctxChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
+    marginTop: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: t.accentBorder,
+    backgroundColor: t.accentSoft,
+  },
+  ctxChipText: { color: t.accent, fontSize: 13, fontWeight: '700' as const },
   navText: { color: t.text, fontSize: 14, fontWeight: '700' as const },
 });

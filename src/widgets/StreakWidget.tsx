@@ -5,8 +5,10 @@ import type { WidgetPayload } from './shared';
 const BG = '#0F141D';
 const GOLD = '#F5A623';
 const DIM = '#3A4356';
+const SOFT = '#B8C1D1';
+const MUTED = '#7D879A';
 
-/** Android-виджет: серия дней, звёзды за 7 дней и стих дня. */
+/** Android-виджет: серия дней, звёзды за 7 дней и стих дня. Плотная вёрстка без растягивания — под размер 4×2. */
 export function StreakWidget({ data }: { data: WidgetPayload }) {
   const days = data.days.split(',');
   return (
@@ -17,38 +19,36 @@ export function StreakWidget({ data }: { data: WidgetPayload }) {
         width: 'match_parent',
         backgroundColor: BG,
         borderRadius: 22,
-        padding: 14,
+        paddingHorizontal: 14,
+        paddingVertical: 10,
         flexDirection: 'column',
       }}
     >
-      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center', justifyContent: 'space-between' }}>
-        <FlexWidget style={{ flexDirection: 'column' }}>
-          <TextWidget text={data.appName} style={{ fontSize: 11, color: '#B8C1D1' }} maxLines={1} />
-          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <TextWidget text="★" style={{ fontSize: 24, color: GOLD }} />
-            <TextWidget text={` ${data.current}`} style={{ fontSize: 24, color: '#FFFFFF', fontWeight: 'bold' }} />
-            <TextWidget text={`  ${data.title}`} style={{ fontSize: 11, color: '#B8C1D1' }} maxLines={1} />
-          </FlexWidget>
-        </FlexWidget>
+      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center' }}>
+        <TextWidget text="★" style={{ fontSize: 20, color: GOLD }} />
+        <TextWidget text={` ${data.current}`} style={{ fontSize: 20, color: '#FFFFFF', fontWeight: 'bold' }} />
+        <TextWidget text={`  ${data.title}`} style={{ fontSize: 11, color: SOFT }} maxLines={1} />
+        <FlexWidget style={{ flex: 1 }} />
+        <TextWidget text={data.appName} style={{ fontSize: 10, color: MUTED }} maxLines={1} />
       </FlexWidget>
-      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', justifyContent: 'space-between', marginTop: 6 }}>
+      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', justifyContent: 'space-between', marginTop: 4 }}>
         {data.last7.split('').map((c, i) => (
           <FlexWidget key={i} style={{ flexDirection: 'column', alignItems: 'center' }}>
-            <TextWidget text="★" style={{ fontSize: 15, color: c === '1' ? GOLD : DIM }} />
-            <TextWidget text={days[i] ?? ''} style={{ fontSize: 9, color: '#7D879A' }} />
+            <TextWidget text="★" style={{ fontSize: 13, color: c === '1' ? GOLD : DIM }} />
+            <TextWidget text={days[i] ?? ''} style={{ fontSize: 8, color: MUTED }} />
           </FlexWidget>
         ))}
       </FlexWidget>
       {data.verseText ? (
-        <FlexWidget style={{ flexDirection: 'column', width: 'match_parent', marginTop: 10, flex: 1 }}>
-          <TextWidget text={data.verseTitle.toUpperCase()} style={{ fontSize: 9, color: GOLD, fontWeight: 'bold', letterSpacing: 0.1 }} />
+        <FlexWidget style={{ flexDirection: 'column', width: 'match_parent', marginTop: 6 }}>
+          <TextWidget text={data.verseTitle.toUpperCase()} style={{ fontSize: 8, color: GOLD, fontWeight: 'bold' }} />
           <TextWidget
             text={`«${data.verseText}»`}
-            style={{ fontSize: 12, color: '#FFFFFF', marginTop: 3 }}
-            maxLines={4}
+            style={{ fontSize: 11, color: '#FFFFFF', marginTop: 2 }}
+            maxLines={3}
             truncate="END"
           />
-          <TextWidget text={data.verseRef} style={{ fontSize: 10, color: '#B8C1D1', marginTop: 3 }} maxLines={1} />
+          <TextWidget text={data.verseRef} style={{ fontSize: 9, color: SOFT, marginTop: 1 }} maxLines={1} />
         </FlexWidget>
       ) : null}
     </FlexWidget>

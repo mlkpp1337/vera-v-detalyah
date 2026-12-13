@@ -27,6 +27,8 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: theme_.textMuted,
         tabBarStyle: { backgroundColor: theme_.tabBar, borderTopColor: theme_.tabBorder, borderTopWidth: 1 },
         tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+        // Подписи вкладок не растут от системного «Крупного шрифта»: иначе они обрезаются до «Сохран…».
+        tabBarAllowFontScaling: false,
         sceneStyle: { backgroundColor: theme_.background },
       }}
     >

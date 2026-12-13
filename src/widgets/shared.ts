@@ -1,6 +1,7 @@
 import { translate, type Lang } from '../i18n/strings';
 import type { StreakStats } from '../services/streak';
 import { verseFor, type DailyVerse } from './dailyVerse';
+import { dayWord, daysCount } from '../i18n/plural';
 
 export const APP_GROUP = 'group.com.veravdetalyah.app';
 export const ANDROID_WIDGET_NAME = 'Streak';
@@ -16,8 +17,13 @@ export type WidgetPayload = {
   last7: string;
   /** Подписи дней недели через запятую в том же порядке. */
   days: string;
+  /** «дней подряд» уже в форме для current (Android); iOS склоняет сам по lang и inRow. */
   title: string;
   label: string;
+  lang: Lang;
+  inRow: string;
+  /** «Лучшая серия: 12 дней». */
+  bestText: string;
   appName: string;
   /** Дни со звездой (YYYY-MM-DD через запятую, последние 400): iOS-виджет сам пересчитывает серию после полуночи. */
   doneDays: string;
@@ -40,8 +46,11 @@ export function buildPayload(stats: StreakStats, lang: Lang, doneDays: string[],
     todayDone: stats.todayDone ? 1 : 0,
     last7: stats.last7.map((d) => (d.done ? '1' : '0')).join(''),
     days: stats.last7.map((d) => week[d.weekday] ?? '').join(','),
-    title: translate(lang, 'profile.streakTitle'),
+    title: `${dayWord(lang, stats.current)} ${translate(lang, 'streak.inRow')}`,
     label: translate(lang, 'profile.streakBest'),
+    lang,
+    inRow: translate(lang, 'streak.inRow'),
+    bestText: `${translate(lang, 'profile.streakBest')}: ${daysCount(lang, stats.best)}`,
     appName: translate(lang, 'app.name'),
     doneDays: doneDays.slice(-400).join(','),
     weekLabels: week.join(','),
