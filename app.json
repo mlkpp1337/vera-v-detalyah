@@ -55,8 +55,8 @@
           "widgets": [
             {
               "name": "Streak",
-              "label": "Вера в деталях — серия",
-              "description": "Дни подряд со звёздами и стих дня",
+              "label": "Вера в деталях: стих дня",
+              "description": "Стих дня",
               "minWidth": "180dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,

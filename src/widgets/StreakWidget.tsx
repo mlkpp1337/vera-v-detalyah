@@ -4,13 +4,25 @@ import type { WidgetPayload } from './shared';
 
 const BG = '#0F141D';
 const GOLD = '#F5A623';
-const DIM = '#3A4356';
 const SOFT = '#B8C1D1';
 const MUTED = '#7D879A';
 
-/** Android-виджет: серия дней, звёзды за 7 дней и стих дня. Плотная вёрстка без растягивания — под размер 4×2. */
+/**
+ * Размер шрифта стиха по его длине: Android-виджет не умеет сам ужимать текст под высоту,
+ * поэтому короткий стих крупнее, длинный мельче, и стих помещается целиком в 4×2.
+ */
+export function verseFontSize(text: string): number {
+  const n = text.length;
+  if (n <= 70) return 18;
+  if (n <= 110) return 16;
+  if (n <= 150) return 14;
+  if (n <= 200) return 13;
+  return 12;
+}
+
+/** Android-виджет «Стих дня»: сверху звезда, «стих дня» и ссылка, ниже стих целиком. */
 export function StreakWidget({ data }: { data: WidgetPayload }) {
-  const days = data.days.split(',');
+  const text = data.verseText;
   return (
     <FlexWidget
       clickAction="OPEN_APP"
@@ -20,48 +32,21 @@ export function StreakWidget({ data }: { data: WidgetPayload }) {
         backgroundColor: BG,
         borderRadius: 22,
         paddingHorizontal: 14,
-        paddingVertical: 10,
+        paddingVertical: 12,
         flexDirection: 'column',
       }}
     >
-      {data.signedIn === 0 ? (
-        <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center' }}>
-          <TextWidget text="★" style={{ fontSize: 16, color: DIM }} />
-          <TextWidget text={`  ${data.signInHint}`} style={{ fontSize: 11, color: SOFT }} maxLines={2} />
-          <FlexWidget style={{ flex: 1 }} />
-          <TextWidget text={data.appName} style={{ fontSize: 10, color: MUTED }} maxLines={1} />
+      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center' }}>
+        <TextWidget text="✦" style={{ fontSize: 18, color: GOLD }} />
+        <FlexWidget style={{ flexDirection: 'column', marginLeft: 8 }}>
+          <TextWidget text={data.verseTitle.toLowerCase()} style={{ fontSize: 11, color: SOFT }} maxLines={1} />
+          <TextWidget text={data.verseRef} style={{ fontSize: 13, color: '#FFFFFF', fontWeight: 'bold' }} maxLines={1} />
         </FlexWidget>
-      ) : (
-        <FlexWidget style={{ flexDirection: 'column', width: 'match_parent' }}>
-          <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center' }}>
-            <TextWidget text="★" style={{ fontSize: 20, color: GOLD }} />
-            <TextWidget text={` ${data.current}`} style={{ fontSize: 20, color: '#FFFFFF', fontWeight: 'bold' }} />
-            <TextWidget text={`  ${data.title}`} style={{ fontSize: 11, color: SOFT }} maxLines={1} />
-            <FlexWidget style={{ flex: 1 }} />
-            <TextWidget text={data.appName} style={{ fontSize: 10, color: MUTED }} maxLines={1} />
-          </FlexWidget>
-          <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', justifyContent: 'space-between', marginTop: 4 }}>
-            {data.last7.split('').map((c, i) => (
-              <FlexWidget key={i} style={{ flexDirection: 'column', alignItems: 'center' }}>
-                <TextWidget text="★" style={{ fontSize: 13, color: c === '1' ? GOLD : DIM }} />
-                <TextWidget text={days[i] ?? ''} style={{ fontSize: 8, color: MUTED }} />
-              </FlexWidget>
-            ))}
-          </FlexWidget>
-        </FlexWidget>
-      )}
-      {data.verseText ? (
-        <FlexWidget style={{ flexDirection: 'column', width: 'match_parent', marginTop: 6 }}>
-          <TextWidget text={data.verseTitle.toUpperCase()} style={{ fontSize: 8, color: GOLD, fontWeight: 'bold' }} />
-          <TextWidget
-            text={`«${data.verseText}»`}
-            style={{ fontSize: 11, color: '#FFFFFF', marginTop: 2 }}
-            maxLines={3}
-            truncate="END"
-          />
-          <TextWidget text={data.verseRef} style={{ fontSize: 9, color: SOFT, marginTop: 1 }} maxLines={1} />
-        </FlexWidget>
-      ) : null}
+      </FlexWidget>
+      <FlexWidget style={{ flex: 1, width: 'match_parent', marginTop: 6 }}>
+        {text ? <TextWidget text={text} style={{ fontSize: verseFontSize(text), color: '#FFFFFF' }} /> : null}
+      </FlexWidget>
+      <TextWidget text={`© ${data.appName}`} style={{ fontSize: 9, color: MUTED }} maxLines={1} />
     </FlexWidget>
   );
 }

@@ -10,7 +10,8 @@ export type DailyVerse = { d: string; t: string; r: string };
 const POOL = [19, 20, 21, 23, 24, ...Array.from({ length: 27 }, (_, i) => 40 + i)];
 
 const MIN_LEN = 50;
-const MAX_LEN = 260;
+// Не длиннее 200 знаков: стих должен целиком помещаться в виджет 4×2 на Android.
+const MAX_LEN = 200;
 const TRIES = 40;
 
 /** FNV-1a: из строки «пользователь + дата» получаем число, одинаковое при каждом запуске. */

@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Alert, Image, Platform, Pressable, ScrollView, Share, View } from 'react-native';
 import { Text } from '../../components/Text';
 import { pickWallpaper, removeWallpaper } from '../../services/wallpaper';
-import { getIosWidgetLink, onIosWidgetLink, requestAddWidget } from '../../widgets/bridge';
+import { requestAddWidget } from '../../widgets/bridge';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { router } from 'expo-router';
@@ -28,8 +28,6 @@ export default function ProfileScreen() {
   const { stats, signedIn, sessionSeconds } = useStreak();
   const week = t('week.short').split(',');
   const translationName = installedTranslations().find((x) => x.id === translation)?.name ?? translation;
-  const [widgetLink, setWidgetLink] = useState(getIosWidgetLink);
-  useEffect(() => onIosWidgetLink(setWidgetLink), []);
   const minutesLeft = Math.max(1, Math.ceil((QUALIFY_SECONDS - sessionSeconds) / 60));
 
   const shareStreak = () => {
@@ -71,7 +69,11 @@ export default function ProfileScreen() {
         <View style={s.card}>
           <View style={s.row}>
             <View style={s.avatar}>
-              <Ionicons name="person" size={22} color={theme_.accent} />
+              {profile?.avatarUrl ? (
+                <Image source={{ uri: profile.avatarUrl }} style={s.avatarImg} />
+              ) : (
+                <Ionicons name="person" size={22} color={theme_.accent} />
+              )}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.name}>{profile?.displayName || profile?.email || t('profile.guest')}</Text>
@@ -79,6 +81,12 @@ export default function ProfileScreen() {
               {isAdmin && <Text style={s.adminTag}>{t('profile.admin')}</Text>}
             </View>
           </View>
+          {profile ? (
+            <Pressable style={s.outlineBtn} onPress={() => router.push('/profile-edit')}>
+              <Ionicons name="create-outline" size={18} color={theme_.text} />
+              <Text style={s.outlineText}>{t('profile.edit')}</Text>
+            </Pressable>
+          ) : null}
           {profile ? (
             <Pressable style={s.outlineBtn} onPress={signOut}>
               <Ionicons name="log-out-outline" size={18} color={theme_.text} />
@@ -126,7 +134,6 @@ export default function ProfileScreen() {
           <Text style={s.hint}>
             {stats.todayDone ? t('profile.todayDone') : t('profile.todayLeft', { m: minutesLeft })}
           </Text>
-          <Text style={s.hint}>{t('profile.streakHint')}</Text>
           <Pressable style={s.outlineBtn} onPress={shareStreak}>
             <Ionicons name="share-social-outline" size={18} color={theme_.text} />
             <Text style={s.outlineText}>{t('profile.shareStreak')}</Text>
@@ -224,13 +231,6 @@ export default function ProfileScreen() {
             <Ionicons name="add-circle-outline" size={18} color={theme_.onAccent} />
             <Text style={s.primaryText}>{t('profile.addWidget')}</Text>
           </Pressable>
-          {Platform.OS === 'ios' && widgetLink ? (
-            <Text style={s.hint} selectable>
-              {widgetLink.shared.length > 0 ? t('profile.widgetLinkOk') : t('profile.widgetLinkNone')}
-              {'\n'}
-              {(widgetLink.groups.length ? widgetLink.groups : ['—']).join(', ')}
-            </Text>
-          ) : null}
         </View>
 
         <Text style={s.footer}>{t('support.short')}</Text>
@@ -280,7 +280,9 @@ const makeStyles = (t: Theme) => ({
     backgroundColor: t.accentSoft,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
+    overflow: 'hidden' as const,
   },
+  avatarImg: { width: 46, height: 46 },
   name: { color: t.text, fontSize: 17, fontWeight: '800' as const },
   small: { color: t.textSecondary, fontSize: 13, lineHeight: 18 },
   adminTag: { color: t.accent, fontSize: 12, fontWeight: '800' as const, marginTop: 2 },

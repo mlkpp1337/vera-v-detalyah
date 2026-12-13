@@ -8,7 +8,7 @@ import { config, isSupabaseConfigured } from '../config';
 
 WebBrowser.maybeCompleteAuthSession();
 
-export type Profile = { id: string; email: string | null; displayName: string | null; role: 'user' | 'admin' };
+export type Profile = { id: string; email: string | null; displayName: string | null; avatarUrl: string | null; role: 'user' | 'admin' };
 
 type AuthValue = {
   available: boolean;
@@ -23,6 +23,8 @@ type AuthValue = {
   signUp: (email: string, password: string, name: string) => Promise<boolean>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
+  /** Перечитать профиль после изменения имени или аватара. */
+  refreshProfile: () => Promise<void>;
 };
 
 const Ctx = createContext<AuthValue | null>(null);
@@ -50,13 +52,14 @@ async function loadProfile(session: Session | null): Promise<Profile | null> {
   if (!supabase || !session) return null;
   const { data } = await supabase
     .from('profiles')
-    .select('id, display_name, role')
+    .select('id, display_name, avatar_url, role')
     .eq('id', session.user.id)
     .maybeSingle();
   return {
     id: session.user.id,
     email: session.user.email ?? null,
     displayName: (data?.display_name as string | null) ?? (session.user.user_metadata?.full_name as string | undefined) ?? null,
+    avatarUrl: (data?.avatar_url as string | null) ?? null,
     role: data?.role === 'admin' ? 'admin' : 'user',
   };
 }
@@ -135,6 +138,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (supabase) await supabase.auth.signOut();
   }, []);
 
+  const refreshProfile = useCallback(async () => {
+    setProfile(await loadProfile(session));
+  }, [session]);
+
   const value = useMemo<AuthValue>(
     () => ({
       available: !!supabase,
@@ -147,8 +154,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signUp,
       signInWithGoogle,
       signOut,
+      refreshProfile,
     }),
-    [googleEnabled, session, profile, loading, signIn, signUp, signInWithGoogle, signOut],
+    [googleEnabled, session, profile, loading, signIn, signUp, signInWithGoogle, signOut, refreshProfile],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

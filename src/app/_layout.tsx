@@ -44,6 +44,7 @@ function AppShell() {
         <Stack.Screen name="bible/translations" options={{ presentation: 'modal' }} />
         <Stack.Screen name="about" />
         <Stack.Screen name="ask" />
+        <Stack.Screen name="profile-edit" />
         <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
         <Stack.Screen name="auth-callback" />
         <Stack.Screen name="admin/editor" />

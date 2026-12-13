@@ -216,88 +216,69 @@ struct StreakProvider: TimelineProvider {
     }
 }
 
+/// Виджет «Стих дня»: сверху звезда, «стих дня» и ссылка, ниже стих целиком. Серии в виджете нет.
 struct StreakWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: StreakEntry
     private let gold = Color(red: 0.96, green: 0.65, blue: 0.14)
-    private let dim = Color(red: 0.23, green: 0.26, blue: 0.34)
     private let soft = Color(red: 0.72, green: 0.76, blue: 0.82)
+    private let muted = Color(red: 0.49, green: 0.53, blue: 0.6)
+
+    /// Размеры шрифта от крупного к мелкому: берётся самый крупный, при котором стих помещается целиком.
+    private var sizes: [CGFloat] {
+        switch family {
+        case .systemSmall: return [20, 18, 16, 15, 14, 13, 12, 11, 10, 9, 8]
+        case .systemLarge: return [30, 27, 24, 22, 20, 18, 17, 16, 15, 14, 13, 12, 11]
+        default: return [24, 22, 20, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9]
+        }
+    }
+
+    private func verse(_ text: String, _ size: CGFloat) -> some View {
+        Text(text)
+            .font(.system(size: size, weight: .medium))
+            .foregroundColor(.white)
+            .lineSpacing(size * 0.12)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
     var body: some View {
         let p = entry.payload
         let v = WidgetView(payload: p, date: entry.date)
         let small = family == .systemSmall
-        let large = family == .systemLarge
-        let lang = p.lang ?? deviceLang()
-        let streakLabel = p.inRow.map { "\(dayWord(lang, v.current)) \($0)" } ?? p.title
-        // Серии нет, если не вошёл в аккаунт или приложение не смогло передать данные.
-        let hideStreak = p.noData == true || p.signedIn == 0
-        VStack(alignment: .leading, spacing: large ? 12 : (small ? 4 : 6)) {
-            if !small {
-                Text(p.appName)
-                    .font(.system(size: large ? 13 : 11, weight: .semibold))
-                    .foregroundColor(soft)
-                    .lineLimit(1)
-            }
-            if hideStreak {
-                HStack(spacing: 6) {
-                    Image(systemName: "star").foregroundColor(dim).font(.system(size: small ? 14 : 18))
-                    Text(p.signInHint ?? "")
-                        .font(.system(size: small ? 10 : 12))
-                        .foregroundColor(soft)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
-                }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "star.fill").foregroundColor(gold).font(.system(size: large ? 30 : (small ? 18 : 22)))
-                    Text("\(v.current)")
-                        .font(.system(size: large ? 44 : (small ? 24 : 30), weight: .heavy))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                    Text(streakLabel)
-                        .font(.system(size: large ? 15 : 11))
+        let text = v.verseText ?? ""
+        VStack(alignment: .leading, spacing: small ? 6 : 8) {
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: small ? 15 : 18, weight: .semibold))
+                    .foregroundColor(gold)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text((p.verseTitle ?? "Стих дня").lowercased())
+                        .font(.system(size: small ? 11 : 13))
                         .foregroundColor(soft)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                HStack(spacing: 0) {
-                    ForEach(0..<7, id: \.self) { i in
-                        VStack(spacing: large ? 4 : 2) {
-                            Image(systemName: "star.fill")
-                                .font(.system(size: large ? 20 : 11))
-                                .foregroundColor(i < v.marks.count && v.marks[i] ? gold : dim)
-                            Text(i < v.labels.count ? v.labels[i] : "")
-                                .font(.system(size: large ? 12 : 8))
-                                .foregroundColor(Color(red: 0.49, green: 0.53, blue: 0.6))
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-            }
-            if let text = v.verseText {
-                if large { Spacer(minLength: 4) }
-                VStack(alignment: .leading, spacing: large ? 8 : 3) {
-                    if !small {
-                        Text((p.verseTitle ?? "").uppercased())
-                            .font(.system(size: large ? 12 : 9, weight: .bold))
-                            .foregroundColor(gold)
-                    }
-                    Text("«\(text)»")
-                        .font(.system(size: large ? 22 : (small ? 10 : 12), weight: large ? .medium : .regular))
+                    Text(v.verseRef ?? "")
+                        .font(.system(size: small ? 12 : 15, weight: .semibold))
                         .foregroundColor(.white)
-                        .lineLimit(large ? 9 : 3)
-                        .minimumScaleFactor(large ? 0.6 : 0.8)
-                    if let ref = v.verseRef {
-                        Text(ref)
-                            .font(.system(size: large ? 14 : (small ? 8 : 10)))
-                            .foregroundColor(soft)
-                            .lineLimit(1)
-                    }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
-                if large { Spacer(minLength: 4) }
             }
-            if !large { Spacer(minLength: 0) }
+            // Стих всегда целиком: ViewThatFits перебирает размеры и берёт первый, что влезает по высоте.
+            ViewThatFits(in: .vertical) {
+                ForEach(sizes, id: \.self) { size in
+                    verse(text, size)
+                }
+                Text(text)
+                    .font(.system(size: 8, weight: .medium))
+                    .foregroundColor(.white)
+                    .minimumScaleFactor(0.5)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            Text("© \(p.appName)")
+                .font(.system(size: small ? 9 : 10))
+                .foregroundColor(muted)
+                .lineLimit(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .containerBackground(for: .widget) {
@@ -314,7 +295,7 @@ struct StreakWidget: Widget {
             StreakWidgetView(entry: entry)
         }
         .configurationDisplayName("Вера в деталях")
-        .description("Серия дней со звёздами и стих дня")
+        .description("Стих дня")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
