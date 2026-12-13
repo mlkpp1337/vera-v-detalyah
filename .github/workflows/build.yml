@@ -2,6 +2,17 @@ name: Build IPA (unsigned) + APK
 
 on:
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: Что собирать
+        type: choice
+        default: both
+        options: [both, ios, android]
+      ios_runner:
+        description: Mac для iOS (если очередь на macos-latest висит, выбери другой)
+        type: choice
+        default: macos-latest
+        options: [macos-latest, macos-15, macos-26, macos-15-intel]
   push:
     tags: ['v*']
 
@@ -16,7 +27,9 @@ env:
 
 jobs:
   ios:
-    runs-on: macos-latest
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms != 'android' }}
+    runs-on: ${{ inputs.ios_runner || 'macos-latest' }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -70,6 +83,7 @@ jobs:
           path: vera-v-detalyah-unsigned.ipa
 
   android:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms != 'ios' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -53,7 +53,7 @@ create policy "read own profile" on public.profiles for select using (id = auth.
 
 drop policy if exists "update own name" on public.profiles;
 create policy "update own name" on public.profiles for update using (id = auth.uid())
-  with check (id = auth.uid() and role = (select p.role from public.profiles p where p.id = auth.uid()));
+  with check (id = auth.uid()); -- роль защищена правами на столбцы: менять можно только display_name и avatar_url
 
 -- ─── Разборы ───────────────────────────────────────────────────────────────────
 create table if not exists public.questions (
