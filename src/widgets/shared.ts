@@ -12,6 +12,9 @@ export const VERSES_KEY = 'widget_verses_v1';
 export type WidgetPayload = {
   current: number;
   best: number;
+  /** 0 — не вошёл в аккаунт: серии нет, виджет показывает подсказку и стих. */
+  signedIn: number;
+  signInHint: string;
   todayDone: number;
   /** 7 символов: 1 — звезда получена, 0 — нет; от самого старого дня к сегодняшнему. */
   last7: string;
@@ -37,12 +40,14 @@ export type WidgetPayload = {
   verses: DailyVerse[];
 };
 
-export function buildPayload(stats: StreakStats, lang: Lang, doneDays: string[], verses: DailyVerse[], now = new Date()): WidgetPayload {
+export function buildPayload(stats: StreakStats, lang: Lang, doneDays: string[], verses: DailyVerse[], signedIn: boolean, now = new Date()): WidgetPayload {
   const week = translate(lang, 'week.short').split(',');
   const today = verseFor(verses, now);
   return {
     current: stats.current,
     best: stats.best,
+    signedIn: signedIn ? 1 : 0,
+    signInHint: translate(lang, 'widget.signIn'),
     todayDone: stats.todayDone ? 1 : 0,
     last7: stats.last7.map((d) => (d.done ? '1' : '0')).join(''),
     days: stats.last7.map((d) => week[d.weekday] ?? '').join(','),

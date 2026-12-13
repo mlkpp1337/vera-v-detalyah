@@ -29,13 +29,17 @@ async function loadPayload() {
     lang = 'ru';
   }
   let state = { days: [] as string[] };
+  let signedIn = false;
   try {
-    state = sanitizeState(rawStreak ? JSON.parse(rawStreak) : null);
+    const raw = rawStreak ? JSON.parse(rawStreak) : null;
+    // Серия ведётся только в аккаунте; старый формат без signedIn — до входа, звёзд не показываем.
+    signedIn = !!raw && raw.signedIn === true;
+    state = signedIn ? sanitizeState(raw) : { days: [] };
   } catch {
     state = { days: [] };
   }
   const now = new Date();
-  return buildPayload(computeStats(state, now), lang, state.days, verses, now);
+  return buildPayload(computeStats(state, now), lang, state.days, verses, signedIn, now);
 }
 
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {

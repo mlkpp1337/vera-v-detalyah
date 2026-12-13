@@ -24,21 +24,32 @@ export function StreakWidget({ data }: { data: WidgetPayload }) {
         flexDirection: 'column',
       }}
     >
-      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center' }}>
-        <TextWidget text="★" style={{ fontSize: 20, color: GOLD }} />
-        <TextWidget text={` ${data.current}`} style={{ fontSize: 20, color: '#FFFFFF', fontWeight: 'bold' }} />
-        <TextWidget text={`  ${data.title}`} style={{ fontSize: 11, color: SOFT }} maxLines={1} />
-        <FlexWidget style={{ flex: 1 }} />
-        <TextWidget text={data.appName} style={{ fontSize: 10, color: MUTED }} maxLines={1} />
-      </FlexWidget>
-      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', justifyContent: 'space-between', marginTop: 4 }}>
-        {data.last7.split('').map((c, i) => (
-          <FlexWidget key={i} style={{ flexDirection: 'column', alignItems: 'center' }}>
-            <TextWidget text="★" style={{ fontSize: 13, color: c === '1' ? GOLD : DIM }} />
-            <TextWidget text={days[i] ?? ''} style={{ fontSize: 8, color: MUTED }} />
+      {data.signedIn === 0 ? (
+        <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center' }}>
+          <TextWidget text="★" style={{ fontSize: 16, color: DIM }} />
+          <TextWidget text={`  ${data.signInHint}`} style={{ fontSize: 11, color: SOFT }} maxLines={2} />
+          <FlexWidget style={{ flex: 1 }} />
+          <TextWidget text={data.appName} style={{ fontSize: 10, color: MUTED }} maxLines={1} />
+        </FlexWidget>
+      ) : (
+        <FlexWidget style={{ flexDirection: 'column', width: 'match_parent' }}>
+          <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'center' }}>
+            <TextWidget text="★" style={{ fontSize: 20, color: GOLD }} />
+            <TextWidget text={` ${data.current}`} style={{ fontSize: 20, color: '#FFFFFF', fontWeight: 'bold' }} />
+            <TextWidget text={`  ${data.title}`} style={{ fontSize: 11, color: SOFT }} maxLines={1} />
+            <FlexWidget style={{ flex: 1 }} />
+            <TextWidget text={data.appName} style={{ fontSize: 10, color: MUTED }} maxLines={1} />
           </FlexWidget>
-        ))}
-      </FlexWidget>
+          <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', justifyContent: 'space-between', marginTop: 4 }}>
+            {data.last7.split('').map((c, i) => (
+              <FlexWidget key={i} style={{ flexDirection: 'column', alignItems: 'center' }}>
+                <TextWidget text="★" style={{ fontSize: 13, color: c === '1' ? GOLD : DIM }} />
+                <TextWidget text={days[i] ?? ''} style={{ fontSize: 8, color: MUTED }} />
+              </FlexWidget>
+            ))}
+          </FlexWidget>
+        </FlexWidget>
+      )}
       {data.verseText ? (
         <FlexWidget style={{ flexDirection: 'column', width: 'match_parent', marginTop: 6 }}>
           <TextWidget text={data.verseTitle.toUpperCase()} style={{ fontSize: 8, color: GOLD, fontWeight: 'bold' }} />

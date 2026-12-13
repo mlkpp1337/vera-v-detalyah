@@ -25,7 +25,7 @@ export default function ProfileScreen() {
     useSettings();
   const s = useThemedStyles(makeStyles);
   const { available, profile, isAdmin, signOut } = useAuth();
-  const { stats, sessionSeconds } = useStreak();
+  const { stats, signedIn, sessionSeconds } = useStreak();
   const week = t('week.short').split(',');
   const translationName = installedTranslations().find((x) => x.id === translation)?.name ?? translation;
   const [widgetLink, setWidgetLink] = useState(getIosWidgetLink);
@@ -33,7 +33,7 @@ export default function ProfileScreen() {
   const minutesLeft = Math.max(1, Math.ceil((QUALIFY_SECONDS - sessionSeconds) / 60));
 
   const shareStreak = () => {
-    Share.share({ message: t('profile.shareText', { n: daysCount(lang, stats.current), b: daysCount(lang, stats.best) }) }).catch(() => undefined);
+    Share.share({ message: t('profile.shareText', { n: daysCount(lang, stats.current) }) }).catch(() => undefined);
   };
 
   const chooseWallpaper = async () => {
@@ -93,6 +93,12 @@ export default function ProfileScreen() {
           {!available && <Text style={s.hint}>{t('auth.notConfigured')}</Text>}
         </View>
 
+        {!signedIn ? (
+          <View style={[s.card, s.streakCard]}>
+            <Ionicons name="star-outline" size={28} color={theme_.textMuted} />
+            <Text style={s.hint}>{t('profile.streakSignIn')}</Text>
+          </View>
+        ) : (
         <View style={[s.card, s.streakCard]}>
           <View style={s.streakTop}>
             <Text style={s.streakNum}>{stats.current}</Text>
@@ -126,6 +132,7 @@ export default function ProfileScreen() {
             <Text style={s.outlineText}>{t('profile.shareStreak')}</Text>
           </Pressable>
         </View>
+        )}
 
         <Text style={s.section}>{t('profile.settings')}</Text>
 

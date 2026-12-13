@@ -34,16 +34,16 @@ export default function QuestionScreen() {
 
   const shareText = (x: Question) =>
     [
-      `❓ ${x.title}`,
+      x.title,
       '',
-      `💡 ${t('q.shareSummary')}`,
+      t('q.shareSummary'),
       x.summary,
       '',
-      `📖 «${x.scripture.text}»`,
+      `«${x.scripture.text}»`,
       `— ${x.scripture.reference}`,
       '',
       `${t('app.name')} · ${t('app.tagline')}`,
-      ...(x.tiktokUrl ? [`🎬 ${x.tiktokUrl}`] : []),
+      ...(x.tiktokUrl ? [x.tiktokUrl] : []),
     ].join('\n');
 
   return (

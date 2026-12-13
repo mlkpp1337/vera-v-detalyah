@@ -46,12 +46,16 @@ struct StreakPayload: Decodable {
     var lang: String?
     var inRow: String?
     var bestText: String?
+    var signedIn: Int?
+    var signInHint: String?
+    /// Не из JSON: true, когда данных от приложения нет (общая папка недоступна).
+    var noData: Bool? = nil
 
     static let placeholder = StreakPayload(
         current: 0, best: 0, todayDone: 0, last7: "0000000",
         days: "Пн,Вт,Ср,Чт,Пт,Сб,Вс", title: "Дней подряд", label: "Лучшая серия", appName: "Вера в деталях",
         doneDays: nil, weekLabels: nil, verseTitle: "Стих дня", verseText: nil, verseRef: nil, verses: nil,
-        lang: nil, inRow: nil, bestText: nil
+        lang: nil, inRow: nil, bestText: nil, signedIn: nil, signInHint: nil
     )
 
     /// Без данных из приложения подписи берутся по языку телефона.
@@ -70,6 +74,12 @@ struct StreakPayload: Decodable {
             p.inRow = "подряд"
         }
         p.weekLabels = p.days
+        p.noData = true
+        switch lang {
+        case "en": p.signInHint = "Open the app to see your streak"
+        case "kk": p.signInHint = "Серияны көру үшін қолданбаны аш"
+        default: p.signInHint = "Открой приложение, чтобы увидеть серию"
+        }
         return p
     }
 
@@ -217,63 +227,79 @@ struct StreakWidgetView: View {
         let p = entry.payload
         let v = WidgetView(payload: p, date: entry.date)
         let small = family == .systemSmall
+        let large = family == .systemLarge
         let lang = p.lang ?? deviceLang()
         let streakLabel = p.inRow.map { "\(dayWord(lang, v.current)) \($0)" } ?? p.title
-        VStack(alignment: .leading, spacing: small ? 4 : 6) {
+        // Серии нет, если не вошёл в аккаунт или приложение не смогло передать данные.
+        let hideStreak = p.noData == true || p.signedIn == 0
+        VStack(alignment: .leading, spacing: large ? 12 : (small ? 4 : 6)) {
             if !small {
                 Text(p.appName)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: large ? 13 : 11, weight: .semibold))
                     .foregroundColor(soft)
                     .lineLimit(1)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "star.fill").foregroundColor(gold).font(.system(size: small ? 18 : 22))
-                Text("\(v.current)")
-                    .font(.system(size: small ? 24 : 30, weight: .heavy))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                Text(streakLabel)
-                    .font(.system(size: 11))
-                    .foregroundColor(soft)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            HStack(spacing: 0) {
-                ForEach(0..<7, id: \.self) { i in
-                    VStack(spacing: 2) {
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 11))
-                            .foregroundColor(i < v.marks.count && v.marks[i] ? gold : dim)
-                        Text(i < v.labels.count ? v.labels[i] : "")
-                            .font(.system(size: 8))
-                            .foregroundColor(Color(red: 0.49, green: 0.53, blue: 0.6))
+            if hideStreak {
+                HStack(spacing: 6) {
+                    Image(systemName: "star").foregroundColor(dim).font(.system(size: small ? 14 : 18))
+                    Text(p.signInHint ?? "")
+                        .font(.system(size: small ? 10 : 12))
+                        .foregroundColor(soft)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "star.fill").foregroundColor(gold).font(.system(size: large ? 30 : (small ? 18 : 22)))
+                    Text("\(v.current)")
+                        .font(.system(size: large ? 44 : (small ? 24 : 30), weight: .heavy))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Text(streakLabel)
+                        .font(.system(size: large ? 15 : 11))
+                        .foregroundColor(soft)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                HStack(spacing: 0) {
+                    ForEach(0..<7, id: \.self) { i in
+                        VStack(spacing: large ? 4 : 2) {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: large ? 20 : 11))
+                                .foregroundColor(i < v.marks.count && v.marks[i] ? gold : dim)
+                            Text(i < v.labels.count ? v.labels[i] : "")
+                                .font(.system(size: large ? 12 : 8))
+                                .foregroundColor(Color(red: 0.49, green: 0.53, blue: 0.6))
+                        }
+                        .frame(maxWidth: .infinity)
                     }
-                    .frame(maxWidth: .infinity)
                 }
             }
             if let text = v.verseText {
-                if !small {
-                    Spacer(minLength: 2)
-                    Text((p.verseTitle ?? "").uppercased())
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(gold)
+                if large { Spacer(minLength: 4) }
+                VStack(alignment: .leading, spacing: large ? 8 : 3) {
+                    if !small {
+                        Text((p.verseTitle ?? "").uppercased())
+                            .font(.system(size: large ? 12 : 9, weight: .bold))
+                            .foregroundColor(gold)
+                    }
+                    Text("«\(text)»")
+                        .font(.system(size: large ? 22 : (small ? 10 : 12), weight: large ? .medium : .regular))
+                        .foregroundColor(.white)
+                        .lineLimit(large ? 9 : 3)
+                        .minimumScaleFactor(large ? 0.6 : 0.8)
+                    if let ref = v.verseRef {
+                        Text(ref)
+                            .font(.system(size: large ? 14 : (small ? 8 : 10)))
+                            .foregroundColor(soft)
+                            .lineLimit(1)
+                    }
                 }
-                Text("«\(text)»")
-                    .font(.system(size: family == .systemLarge ? 15 : (small ? 10 : 12)))
-                    .foregroundColor(.white)
-                    .lineLimit(family == .systemLarge ? 10 : 3)
-                    .minimumScaleFactor(0.8)
-                if let ref = v.verseRef {
-                    Text(ref)
-                        .font(.system(size: small ? 8 : 10))
-                        .foregroundColor(soft)
-                        .lineLimit(1)
-                }
-                if small { Spacer(minLength: 0) }
-            } else {
-                Spacer(minLength: 0)
+                if large { Spacer(minLength: 4) }
             }
+            if !large { Spacer(minLength: 0) }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .containerBackground(for: .widget) {
             Color(red: 0.06, green: 0.08, blue: 0.11)
         }
