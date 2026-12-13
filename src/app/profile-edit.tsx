@@ -34,6 +34,11 @@ export default function ProfileEditScreen() {
   if (!profile) return null;
 
   const fail = (message = t('edit.fail')) => setToast({ title: t('edit.title'), message });
+  // Текст ошибки сервера показываем рядом с общим сообщением: по нему видно, что не так в Supabase.
+  const failWith = (e: unknown) => {
+    const m = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : '';
+    fail(m ? `${t('edit.fail')}\n${m}` : undefined);
+  };
   const ok = (message: string) => setToast({ title: t('edit.title'), message });
 
   const choosePhoto = async () => {
@@ -47,7 +52,7 @@ export default function ProfileEditScreen() {
       }
     } catch (e) {
       console.warn('[profile] avatar', e);
-      fail();
+      failWith(e);
     } finally {
       setBusy(null);
     }
@@ -59,8 +64,8 @@ export default function ProfileEditScreen() {
     try {
       await removeAvatar(profile.id);
       await refreshProfile();
-    } catch {
-      fail();
+    } catch (e) {
+      failWith(e);
     } finally {
       setBusy(null);
     }
@@ -74,8 +79,8 @@ export default function ProfileEditScreen() {
       await updateDisplayName(profile.id, clean);
       await refreshProfile();
       ok(t('edit.saved'));
-    } catch {
-      fail();
+    } catch (e) {
+      failWith(e);
     } finally {
       setBusy(null);
     }

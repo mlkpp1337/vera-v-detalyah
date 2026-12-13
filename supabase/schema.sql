@@ -367,3 +367,6 @@ create policy "avatars update own" on storage.objects for update to authenticate
 drop policy if exists "avatars delete own" on storage.objects;
 create policy "avatars delete own" on storage.objects for delete to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+grant select (avatar_url) on public.profiles to authenticated;
+grant update (display_name, avatar_url) on public.profiles to authenticated;
