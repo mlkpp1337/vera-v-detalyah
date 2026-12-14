@@ -4,17 +4,21 @@
     "slug": "vera-v-detalyah",
     "owner": "morrix1337s-team",
     "scheme": "veravdetalyah",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0F141D",
-    "assetBundlePatterns": ["assets/bible/*"],
+    "assetBundlePatterns": [
+      "assets/bible/*"
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.veravdetalyah.app",
       "entitlements": {
-        "com.apple.security.application-groups": ["group.com.veravdetalyah.app"]
+        "com.apple.security.application-groups": [
+          "group.com.veravdetalyah.app"
+        ]
       }
     },
     "android": {
@@ -69,8 +73,21 @@
       ],
       "@bacons/apple-targets",
       "./plugins/withoutPushEntitlement",
-      ["expo-notifications", { "color": "#F5A623" }],
-      "expo-updates"
+      [
+        "expo-notifications",
+        {
+          "color": "#F5A623"
+        }
+      ],
+      "expo-updates",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": true
+        }
+      ]
     ]
   }
 }

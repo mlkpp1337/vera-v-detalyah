@@ -370,3 +370,20 @@ create policy "avatars delete own" on storage.objects for delete to authenticate
 
 grant select (avatar_url) on public.profiles to authenticated;
 grant update (display_name, avatar_url) on public.profiles to authenticated;
+
+-- Поиск друга возвращает и аватарку (тип результата изменился, поэтому функцию пересоздаём).
+drop function if exists public.find_user(text);
+create function public.find_user(q text)
+returns table (id uuid, display_name text, friend_code text, avatar_url text)
+language sql
+stable
+security definer set search_path = public
+as $$
+  select p.id, p.display_name, p.friend_code, p.avatar_url
+  from public.profiles p
+  where auth.uid() is not null
+    and p.id <> auth.uid()
+    and (p.friend_code = upper(trim(q)) or lower(p.email) = lower(trim(q)))
+  limit 1;
+$$;
+grant execute on function public.find_user(text) to authenticated;

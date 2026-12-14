@@ -7,6 +7,7 @@ export type Friend = {
   friendshipId: number;
   userId: string;
   name: string | null;
+  avatarUrl: string | null;
   friendCode: string | null;
   status: FriendStatus;
 };
@@ -23,7 +24,7 @@ export type Message = {
   createdAt: string;
 };
 
-export type FoundUser = { id: string; name: string | null; friendCode: string };
+export type FoundUser = { id: string; name: string | null; avatarUrl: string | null; friendCode: string };
 
 export const MESSAGE_MAX = 4000;
 
@@ -61,6 +62,17 @@ export async function getMyFriendCode(): Promise<string | null> {
   return (data?.friend_code as string | undefined) ?? null;
 }
 
+/** Аватарки уже загруженных людей: чат и уведомления берут их отсюда без лишних запросов. */
+const avatarCache = new Map<string, string | null>();
+
+export async function profileAvatar(userId: string): Promise<string | null> {
+  if (avatarCache.has(userId)) return avatarCache.get(userId) ?? null;
+  const { data } = await client().from('profiles').select('avatar_url').eq('id', userId).maybeSingle();
+  const url = (data?.avatar_url as string | null | undefined) ?? null;
+  avatarCache.set(userId, url);
+  return url;
+}
+
 export async function listFriends(): Promise<Friend[]> {
   const me = await myId();
   const { data, error } = await client()
@@ -71,12 +83,14 @@ export async function listFriends(): Promise<Friend[]> {
   if (error) throw error;
   const rows = (data ?? []) as { id: number; requester: string; addressee: string; status: string }[];
   const otherIds = rows.map((r) => (r.requester === me ? r.addressee : r.requester));
-  const names = new Map<string, { name: string | null; code: string | null }>();
+  const names = new Map<string, { name: string | null; code: string | null; avatar: string | null }>();
   if (otherIds.length > 0) {
-    const { data: profs, error: pErr } = await client().from('profiles').select('id, display_name, friend_code').in('id', otherIds);
+    const { data: profs, error: pErr } = await client().from('profiles').select('id, display_name, friend_code, avatar_url').in('id', otherIds);
     if (pErr) throw pErr;
-    for (const p of (profs ?? []) as { id: string; display_name: string | null; friend_code: string | null }[])
-      names.set(p.id, { name: p.display_name, code: p.friend_code });
+    for (const p of (profs ?? []) as { id: string; display_name: string | null; friend_code: string | null; avatar_url: string | null }[]) {
+      names.set(p.id, { name: p.display_name, code: p.friend_code, avatar: p.avatar_url });
+      avatarCache.set(p.id, p.avatar_url);
+    }
   }
   return rows.map((r) => {
     const other = r.requester === me ? r.addressee : r.requester;
@@ -85,6 +99,7 @@ export async function listFriends(): Promise<Friend[]> {
       friendshipId: r.id,
       userId: other,
       name: names.get(other)?.name ?? null,
+      avatarUrl: names.get(other)?.avatar ?? null,
       friendCode: names.get(other)?.code ?? null,
       status,
     };
@@ -96,9 +111,11 @@ export async function findUser(query: string): Promise<FoundUser | null> {
   if (q.length < 3) return null;
   const { data, error } = await client().rpc('find_user', { q });
   if (error) throw error;
-  const row = (Array.isArray(data) ? data[0] : data) as { id?: string; display_name?: string | null; friend_code?: string } | null;
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | { id?: string; display_name?: string | null; friend_code?: string; avatar_url?: string | null }
+    | null;
   if (!row?.id || !row.friend_code) return null;
-  return { id: row.id, name: row.display_name ?? null, friendCode: row.friend_code };
+  return { id: row.id, name: row.display_name ?? null, avatarUrl: row.avatar_url ?? null, friendCode: row.friend_code };
 }
 
 /** 'exists' — заявка или дружба уже есть (уникальная пара в базе). */

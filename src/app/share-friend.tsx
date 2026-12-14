@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
+import { UserAvatar } from '../components/UserAvatar';
 import { Text } from '../components/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -60,7 +61,7 @@ export default function ShareFriendScreen() {
           ListEmptyComponent={<Text style={s.info}>{t('friends.empty')}</Text>}
           renderItem={({ item }) => (
             <Pressable style={s.row} onPress={() => pick(item)}>
-              <Ionicons name="person-circle-outline" size={30} color={theme_.accent} />
+              <UserAvatar url={item.avatarUrl} size={32} />
               <Text style={s.name} numberOfLines={1}>
                 {item.name || t('friends.unnamed')}
               </Text>

@@ -1,4 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { UserAvatar } from './UserAvatar';
+import { profileAvatar } from '../services/socialService';
 import { Animated, PanResponder, Pressable, View } from 'react-native';
 import { Text } from './Text';
 import { router } from 'expo-router';
@@ -32,6 +34,17 @@ export function InAppBanner() {
     return () => clearTimeout(timer);
   }, [banner, anim, hide]);
 
+  const [avatar, setAvatar] = useState<string | null>(null);
+  useEffect(() => {
+    setAvatar(null);
+    if (!banner || banner.type === 'request') return;
+    let alive = true;
+    profileAvatar(banner.userId).then((u) => alive && setAvatar(u)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [banner]);
+
   const pan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => g.dy < -6,
@@ -49,7 +62,7 @@ export function InAppBanner() {
   let icon: React.ComponentProps<typeof Ionicons>['name'] = 'chatbubble';
   if (banner.type === 'message') {
     const m = banner.message;
-    text = m.kind === 'verse' ? `📖 ${m.ref ?? t('friends.verse')}` : m.kind === 'thought' ? `💡 ${m.body}` : m.body;
+    text = m.kind === 'verse' ? (m.ref ?? t('friends.verse')) : m.kind === 'thought' ? m.body : m.body;
   } else if (banner.type === 'request') {
     title = t('inbox.requestTitle');
     text = t('inbox.request', { name });
@@ -82,9 +95,13 @@ export function InAppBanner() {
       ]}
     >
       <Pressable style={({ pressed }) => [s.card, pressed && { opacity: 0.9 }]} onPress={open}>
-        <View style={s.icon}>
-          <Ionicons name={icon} size={18} color={theme_.onAccent} />
-        </View>
+        {avatar ? (
+          <UserAvatar url={avatar} size={36} />
+        ) : (
+          <View style={s.icon}>
+            <Ionicons name={icon} size={18} color={theme_.onAccent} />
+          </View>
+        )}
         <View style={{ flex: 1 }}>
           <Text style={s.title} numberOfLines={1}>
             {title}

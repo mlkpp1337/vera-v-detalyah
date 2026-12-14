@@ -22,6 +22,7 @@ env:
   EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
   EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
   EXPO_PUBLIC_TIKTOK_URL: ${{ vars.EXPO_PUBLIC_TIKTOK_URL }}
+  EXPO_PUBLIC_BIBLE_BRAIN_KEY: ${{ vars.EXPO_PUBLIC_BIBLE_BRAIN_KEY }}
   # Project ID с expo.dev: включает обновления по воздуху и push (см. app.config.js).
   EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
 

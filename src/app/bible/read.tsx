@@ -11,6 +11,10 @@ import { useBible } from '../../bible/useBible';
 import { getBookContext } from '../../bible/context';
 import { BibleContextSheet } from '../../components/BibleContextSheet';
 import { radius, type Theme } from '../../theme/colors';
+import { AudioPlayerBar } from '../../components/AudioPlayerBar';
+import { useChapterPlayer } from '../../audio/useChapterPlayer';
+import { audioAvailable } from '../../audio/bibleBrain';
+import { audioKindFor } from '../../audio/bibleBrainCore';
 
 export default function ReadScreen() {
   const params = useLocalSearchParams<{ book: string; chapter: string }>();
@@ -28,6 +32,7 @@ export default function ReadScreen() {
   const chapterNr = book ? Math.min(Math.max(1, Number(params.chapter) || 1), book.chapters.length) : 1;
   const verses = useMemo(() => book?.chapters[chapterNr - 1] ?? [], [book, chapterNr]);
   const hasContext = !!book && !!getBookContext(lang, book.nr);
+  const audioKind = data && audioAvailable() ? audioKindFor(translation, data.name, data.lang) : null;
 
   useEffect(() => {
     setSelected([]);
@@ -53,10 +58,35 @@ export default function ReadScreen() {
     router.setParams({ book: String(data.books[nb].nr), chapter: String(nc) });
   };
 
+  const player = useChapterPlayer({
+    kind: audioKind,
+    bookNr: book && book.nr <= 66 ? book.nr : null,
+    chapter: chapterNr,
+    verses,
+    title: book ? `${book.name} ${chapterNr}` : '',
+    subtitle: data?.name ?? '',
+    onChapterEnd: () => goRef.current(1),
+  });
+  const goRef = useRef(go);
+  goRef.current = (delta: number) => {
+    if (delta > 0 && atEndRef.current) player.close();
+    else go(delta);
+  };
+  const atEndRef = useRef(false);
+
+  // Звучащий стих держим на экране.
+  useEffect(() => {
+    if (!player.currentVerse) return;
+    const index = verses.findIndex(([n]) => n === player.currentVerse);
+    if (index >= 0) listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.3 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player.currentVerse]);
+
   // Начало и конец Библии (в этом переводе): там нет кнопок «назад» и «дальше».
   const bookPos = data && book ? data.books.indexOf(book) : -1;
   const atStart = bookPos === 0 && chapterNr === 1;
   const atEnd = !!data && !!book && bookPos === data.books.length - 1 && chapterNr === book.chapters.length;
+  atEndRef.current = atEnd || (!!book && book.nr >= 66 && chapterNr === book.chapters.length);
 
   const toggle = (n: number) => setSelected((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n].sort((a, b) => a - b)));
 
@@ -85,9 +115,16 @@ export default function ReadScreen() {
       <ScreenHeader
         title={book ? `${book.name} ${chapterNr}` : ''}
         right={
-          <Pressable hitSlop={10} onPress={() => router.push('/bible/translations')}>
-            <Ionicons name="language-outline" size={22} color={theme_.accent} />
-          </Pressable>
+          <View style={s.headRight}>
+            {audioKind && book && book.nr <= 66 ? (
+              <Pressable hitSlop={10} onPress={() => (player.open ? player.close() : player.start())} accessibilityLabel={t('audio.listen')}>
+                <Ionicons name={player.open ? 'headset' : 'headset-outline'} size={22} color={theme_.accent} />
+              </Pressable>
+            ) : null}
+            <Pressable hitSlop={10} onPress={() => router.push('/bible/translations')}>
+              <Ionicons name="language-outline" size={22} color={theme_.accent} />
+            </Pressable>
+          </View>
         }
       />
       {!book ? (
@@ -97,7 +134,10 @@ export default function ReadScreen() {
           ref={listRef}
           data={verses}
           keyExtractor={([n]) => String(n)}
-          contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 120 }}
+          contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: player.open ? 200 : 120 }}
+          onScrollToIndexFailed={({ index, averageItemLength }) =>
+            listRef.current?.scrollToOffset({ offset: Math.max(0, index * averageItemLength - 120), animated: true })
+          }
           ListHeaderComponent={
             <View style={s.head}>
               <Text style={s.chapterLabel}>{t('bible.chapter').toUpperCase()}</Text>
@@ -114,8 +154,14 @@ export default function ReadScreen() {
           }
           renderItem={({ item: [n, text] }) => {
             const on = selected.includes(n);
+            const reading = player.currentVerse === n;
             return (
-              <Pressable onPress={() => toggle(n)} style={[s.verse, on && s.verseOn]}>
+              // Пока открыт плеер, нажатие на стих включает чтение с него; выделить стих можно долгим нажатием.
+              <Pressable
+                onPress={() => (player.open && selected.length === 0 ? player.start(n) : toggle(n))}
+                onLongPress={() => toggle(n)}
+                style={[s.verse, reading && s.verseReading, on && s.verseOn]}
+              >
                 <Text style={s.verseText}>
                   <Text style={s.verseNum}>{n} </Text>
                   {text}
@@ -137,6 +183,23 @@ export default function ReadScreen() {
       ) : null}
 
       <View style={[s.bar, { paddingBottom: insets.bottom + 10 }]}>
+        {player.open && book ? (
+          <View style={s.playerWrap}>
+            <AudioPlayerBar
+              title={`${book.name} ${chapterNr}`}
+              playing={player.playing}
+              loading={player.loading}
+              error={player.error}
+              rate={player.rate}
+              approx={player.approx}
+              onToggle={player.toggle}
+              onPrev={player.prevVerse}
+              onNext={player.nextVerse}
+              onRate={player.cycleRate}
+              onClose={player.close}
+            />
+          </View>
+        ) : null}
         {selected.length > 0 ? (
           <>
             <Pressable style={[s.navBtn, s.shareBtn, { flex: 1.6 }]} onPress={shareSelected}>
@@ -188,6 +251,9 @@ const makeStyles = (t: Theme) => ({
   chapterLabel: { color: t.accent, fontSize: 12, fontWeight: '800' as const, letterSpacing: 2 },
   chapterNum: { color: t.text, fontSize: 40, fontWeight: '900' as const },
   verse: { paddingVertical: 4, paddingHorizontal: 6, borderRadius: 8, marginHorizontal: -6 },
+  verseReading: { backgroundColor: t.accentSoft, borderLeftWidth: 3, borderLeftColor: t.accent },
+  playerWrap: { position: 'absolute' as const, left: 0, right: 0, bottom: '100%' as const },
+  headRight: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 16 },
   verseOn: { backgroundColor: t.accentSoft, borderWidth: 1, borderColor: t.accentBorder },
   verseText: { color: t.text, fontSize: 18, lineHeight: 29 },
   verseNum: { color: t.accent, fontSize: 12, fontWeight: '800' as const },

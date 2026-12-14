@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, View } from 'react-native';
+import { UserAvatar } from '../../components/UserAvatar';
 import { Text, TextInput } from '../../components/Text';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -188,7 +189,7 @@ export default function FriendsScreen() {
           {found === 'none' && <Text style={s.note}>{t('friends.notFound')}</Text>}
           {found && found !== 'none' && (
             <View style={s.foundRow}>
-              <Avatar s={s} color={theme_.accent} />
+              <UserAvatar url={found.avatarUrl} />
               <View style={{ flex: 1 }}>
                 <Text style={s.name}>{found.name || t('friends.unnamed')}</Text>
                 <Text style={s.small} numberOfLines={1}>{found.friendCode}</Text>
@@ -206,7 +207,7 @@ export default function FriendsScreen() {
             <Text style={s.section}>{t('friends.incoming')}</Text>
             {incoming.map((f) => (
               <View key={f.friendshipId} style={[s.card, s.foundRow]}>
-                <Avatar s={s} color={theme_.accent} />
+                <UserAvatar url={f.avatarUrl} />
                 <Text style={[s.name, { flex: 1 }]} numberOfLines={1}>
                   {f.name || t('friends.unnamed')}
                 </Text>
@@ -234,7 +235,7 @@ export default function FriendsScreen() {
               onPress={() => router.push({ pathname: '/chat/[id]', params: { id: f.userId, name: f.name ?? '' } })}
               onLongPress={() => confirmRemove(f)}
             >
-              <Avatar s={s} color={theme_.accent} />
+              <UserAvatar url={f.avatarUrl} />
               <View style={{ flex: 1 }}>
                 <Text style={s.name} numberOfLines={1}>
                   {f.name || t('friends.unnamed')}
@@ -259,7 +260,7 @@ export default function FriendsScreen() {
             <Text style={s.section}>{t('friends.outgoing')}</Text>
             {outgoing.map((f) => (
               <View key={f.friendshipId} style={[s.card, s.foundRow]}>
-                <Avatar s={s} color={theme_.textMuted} />
+                <UserAvatar url={f.avatarUrl} muted />
                 <Text style={[s.name, { flex: 1 }]} numberOfLines={1}>
                   {f.name || f.friendCode || t('friends.unnamed')}
                 </Text>
@@ -275,13 +276,6 @@ export default function FriendsScreen() {
   );
 }
 
-function Avatar({ s, color }: { s: ReturnType<typeof makeStyles>; color: string }) {
-  return (
-    <View style={s.avatar}>
-      <Ionicons name="person" size={18} color={color} />
-    </View>
-  );
-}
 
 const makeStyles = (t: Theme) => ({
   root: { flex: 1, backgroundColor: t.background },

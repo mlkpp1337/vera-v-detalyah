@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { UserAvatar } from '../../components/UserAvatar';
+import { profileAvatar } from '../../services/socialService';
 import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -25,6 +27,10 @@ type Mode = 'text' | 'thought' | 'verse';
 
 export default function ChatScreen() {
   const params = useLocalSearchParams<{ id: string; name?: string; draftBody?: string; draftRef?: string }>();
+  const [avatar, setAvatar] = useState<string | null>(null);
+  useEffect(() => {
+    if (params.id) profileAvatar(params.id).then(setAvatar).catch(() => undefined);
+  }, [params.id]);
   const friendId = params.id;
   const insets = useSafeAreaInsets();
   const { t, theme_ } = useSettings();
@@ -164,7 +170,7 @@ export default function ChatScreen() {
   return (
     <View style={s.root}>
       <NightSky variant="night" glowY={0.05} />
-      <ScreenHeader title={params.name || t('friends.unnamed')} />
+      <ScreenHeader title={params.name || t('friends.unnamed')} right={<UserAvatar url={avatar} size={34} />} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {loading ? (
           <ActivityIndicator color={theme_.accent} style={{ marginTop: 40 }} />
